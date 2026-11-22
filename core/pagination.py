@@ -15,3 +15,17 @@ class DefaultPagination(PageNumberPagination):
             "previous": self.get_previous_link(),
             "results": data,
         })
+
+    def get_paginated_response_schema(self, schema):
+        return {
+            "type": "object",
+            "required": ["count", "page_size", "total_pages", "results"],
+            "properties": {
+                "count": {"type": "integer", "example": 123},
+                "page_size": {"type": "integer", "example": 20},
+                "total_pages": {"type": "integer", "example": 7},
+                "next": {"type": "string", "nullable": True, "format": "uri"},
+                "previous": {"type": "string", "nullable": True, "format": "uri"},
+                "results": schema,
+            },
+        }
