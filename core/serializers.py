@@ -1,5 +1,8 @@
 from decimal import Decimal
 
+from drf_spectacular.extensions import OpenApiSerializerFieldExtension
+from drf_spectacular.plumbing import build_basic_type
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from nh3 import nh3
 from rest_framework import serializers
@@ -34,6 +37,19 @@ class BriefRelatedField(serializers.PrimaryKeyRelatedField):
         if cutoff is not None:
             queryset = queryset[:cutoff]
         return {item.pk: self.display_value(item) for item in queryset}
+
+
+class BriefRelatedFieldScheme(OpenApiSerializerFieldExtension):
+    """In the request, this field is an ID; in the response,
+    it is a nested object from the brief serializer."""
+
+    target_class = BriefRelatedField
+
+    def map_serializer_field(self, auto_schema, direction):
+        if direction == "request":
+            return build_basic_type(OpenApiTypes.INT)
+        component = auto_schema.resolve_serializer(self.target.brief_serializer, direction)
+        return component.ref
 
 
 class SanitizedHTMLField(serializers.CharField):
