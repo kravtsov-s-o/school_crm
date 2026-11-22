@@ -13,6 +13,7 @@ class TeacherStudentsViewSet(
     viewsets.GenericViewSet,
 ):
     serializer_class = TeacherStudentsCabinetSerializer
+    search_fields = ("user__first_name", "user__last_name", "user__email")
 
     def get_queryset(self):
         if getattr(self.request, "swagger_fake_view", False):
