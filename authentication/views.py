@@ -8,9 +8,21 @@ from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.views import (
+    TokenBlacklistView,
+    TokenObtainPairView,
+    TokenRefreshView,
+)
 
-from authentication.serializers import PasswordResetRequestSerializer, PasswordResetConfirmSerializer
+from authentication.serializers import (
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+)
 from authentication.services import send_set_password_email
+
+REFRESH_COOKIE = "refresh_token"
+REFRESH_COOKIE_PATH = "/api/auth/"
 
 User = get_user_model()
 
@@ -55,3 +67,48 @@ class PasswordResetConfirmView(APIView):
         user.set_password(d["new_password"])
         user.save(update_fields=["password"])
         return Response(status=status.HTTP_200_OK)
+
+
+def set_refresh_cookie(response, refresh):
+    response.set_cookie(
+        REFRESH_COOKIE,
+        refresh,
+        max_age=int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
+        httponly=True,
+        secure=not settings.DEBUG,
+        samesite="Lax",
+        path=REFRESH_COOKIE_PATH,
+    )
+
+
+class CookieTokenObtainPairView(TokenObtainPairView):
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        if response.status_code == 200:
+            set_refresh_cookie(response, response.data.pop("refresh"))
+            response.data = response.data  # пересобираем тело без refresh
+        return response
+
+
+class CookieTokenRefreshView(TokenRefreshView):
+    def post(self, request, *args, **kwargs):
+        refresh = request.COOKIES.get(REFRESH_COOKIE)
+        if not refresh:
+            raise InvalidToken("No refresh cookie")
+        serializer = self.get_serializer(data={"refresh": refresh})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        response = Response({"access": data["access"]})
+        if "refresh" in data:  # при ROTATE_REFRESH_TOKENS
+            set_refresh_cookie(response, data["refresh"])
+        return response
+
+
+class CookieTokenBlacklistView(TokenBlacklistView):
+    def post(self, request, *args, **kwargs):
+        refresh = request.COOKIES.get(REFRESH_COOKIE)
+        serializer = self.get_serializer(data={"refresh": refresh})
+        serializer.is_valid(raise_exception=True)
+        response = Response(status=204)
+        response.delete_cookie(REFRESH_COOKIE, path=REFRESH_COOKIE_PATH)
+        return response
