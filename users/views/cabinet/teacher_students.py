@@ -1,5 +1,6 @@
-from rest_framework import mixins, viewsets
 from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, viewsets
+
 from users.models import StudentProfile
 from users.serializers.cabinet.teacher_students import TeacherStudentsCabinetSerializer
 
