@@ -23,8 +23,8 @@
     });
     quill.clipboard.dangerouslyPasteHTML(textarea.value || "");
     quill.on("text-change", function () {
-      const html = quill.root.innerHTML;
-      textarea.value = (html === "<p><br></p>") ? "" : html;
+//      const html = quill.root.innerHTML;
+      textarea.value = quill.getText().trim() === "" ? "" : quill.getSemanticHTML();
     });
   }
   function initAll(root) {
