@@ -13,9 +13,10 @@ class TeacherStudentsCabinetSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source="user.email", read_only=True)
     phone = PhoneNumberField(source="user.phone", read_only=True)
     languages = LanguageBriefSerializer(many=True, read_only=True)
+    avatar = serializers.ImageField(source="user.avatar", read_only=True)
 
     class Meta:
         model = StudentProfile
         fields = ("id", "full_name", "email", "phone",
-                  "languages", "meeting_url")
+                  "languages", "meeting_url", "avatar")
         read_only_fields = ("id",)

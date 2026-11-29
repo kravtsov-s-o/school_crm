@@ -13,8 +13,9 @@ class TeacherCardCabinetSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source="user.email", read_only=True)
     phone = PhoneNumberField(source="user.phone", read_only=True)
     languages = LanguageBriefSerializer(many=True, read_only=True)
+    avatar = serializers.ImageField(source="user.avatar", read_only=True)
 
     class Meta:
         model = TeacherProfile
         fields = ("id", "full_name", "email", "phone",
-                  "languages", "about_me", "experience_since")
+                  "languages", "about_me", "experience_since", "avatar")
