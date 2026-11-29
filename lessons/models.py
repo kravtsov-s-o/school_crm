@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils.text import Truncator
 from django.utils.translation import gettext_lazy as _
 
 from core._mixins import TimeStampMixin
@@ -68,7 +69,7 @@ class Lesson(TimeStampMixin):
     )
 
     def __str__(self):
-        return f"{self.topic[:10]}"
+        return Truncator(self.topic).chars(30)
 
     def __repr__(self):
         return self.__str__()
