@@ -24,7 +24,8 @@ class StudentTransactionCabinetViewSet(BaseTransactionCabinetViewSet):
             return Transaction.objects.none()
 
         return (Transaction.objects.select_related("currency", "lesson")
-                .filter(account__student_profile__user=self.request.user))
+                .filter(account__student_profile__user=self.request.user)
+                .order_by("-date"))
 
 
 @extend_schema(tags=["Cabinet: Teacher Transactions"])
@@ -36,4 +37,5 @@ class TeacherTransactionCabinetViewSet(BaseTransactionCabinetViewSet):
             return Transaction.objects.none()
 
         return (Transaction.objects.select_related("currency", "lesson")
-                .filter(account__teacher_profile__user=self.request.user))
+                .filter(account__teacher_profile__user=self.request.user)
+                .order_by("-date"))
