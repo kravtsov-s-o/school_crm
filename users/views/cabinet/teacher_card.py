@@ -19,4 +19,7 @@ class TeacherCardCabinetViewSet(viewsets.ReadOnlyModelViewSet):
                 .filter(students__user=self.request.user)
                 .select_related("user")
                 .prefetch_related("languages")
+                .order_by(
+                    "user__first_name",
+                    "user__last_name")
                 .distinct())
