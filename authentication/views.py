@@ -8,7 +8,7 @@ from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.views import (
     TokenBlacklistView,
     TokenObtainPairView,
@@ -90,16 +90,27 @@ class CookieTokenObtainPairView(TokenObtainPairView):
         return response
 
 
+def _unauthorized(detail):
+    """401 and deletion of the stale cookie,
+    to prevent the client from getting stuck in a loop with it."""
+    response = Response({"detail": detail}, status=401)
+    response.delete_cookie(REFRESH_COOKIE, path=REFRESH_COOKIE_PATH)
+    return response
+
+
 class CookieTokenRefreshView(TokenRefreshView):
     def post(self, request, *args, **kwargs):
         refresh = request.COOKIES.get(REFRESH_COOKIE)
         if not refresh:
-            raise InvalidToken("No refresh cookie")
+            return _unauthorized("No refresh cookie")
         serializer = self.get_serializer(data={"refresh": refresh})
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as e:
+            return _unauthorized(str(e))
         data = serializer.validated_data
         response = Response({"access": data["access"]})
-        if "refresh" in data:  # при ROTATE_REFRESH_TOKENS
+        if "refresh" in data:
             set_refresh_cookie(response, data["refresh"])
         return response
 
@@ -107,8 +118,12 @@ class CookieTokenRefreshView(TokenRefreshView):
 class CookieTokenBlacklistView(TokenBlacklistView):
     def post(self, request, *args, **kwargs):
         refresh = request.COOKIES.get(REFRESH_COOKIE)
-        serializer = self.get_serializer(data={"refresh": refresh})
-        serializer.is_valid(raise_exception=True)
+        if refresh:
+            serializer = self.get_serializer(data={"refresh": refresh})
+            try:
+                serializer.is_valid(raise_exception=True)
+            except TokenError:
+                pass
         response = Response(status=204)
         response.delete_cookie(REFRESH_COOKIE, path=REFRESH_COOKIE_PATH)
         return response
