@@ -1,7 +1,9 @@
 import logging
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils.translation import gettext_lazy as _
 
 from finance.models import TransactionCode
 from finance.services import register_transaction
@@ -9,6 +11,24 @@ from lessons.models import Lesson
 from pricing.services import SeatPriceResolver, TeacherRateResolver
 
 logger = logging.getLogger(__name__)
+
+
+# Allowed status transitions. ANNULLED is the soft delete for a lesson that can
+# no longer be removed physically (its transactions reference it), so every state
+# can reach it. Leaving it goes through PLANNED on purpose: reviving a voided
+# lesson straight into a charged state would move money in one unnoticed click.
+STATUS_TRANSITIONS = {
+    Lesson.Status.PLANNED: {
+        Lesson.Status.CONDUCTED, Lesson.Status.MISSED, Lesson.Status.ANNULLED,
+    },
+    Lesson.Status.CONDUCTED: {
+        Lesson.Status.PLANNED, Lesson.Status.MISSED, Lesson.Status.ANNULLED,
+    },
+    Lesson.Status.MISSED: {
+        Lesson.Status.PLANNED, Lesson.Status.CONDUCTED, Lesson.Status.ANNULLED,
+    },
+    Lesson.Status.ANNULLED: {Lesson.Status.PLANNED},
+}
 
 
 class LessonChangeStatus:
@@ -32,6 +52,20 @@ class LessonChangeStatus:
             with transaction.atomic():
                 self.lesson = Lesson.objects.select_for_update().get(pk=self.lesson.pk)
                 old = self.lesson.status
+
+                if self.status == old:
+                    logger.warning("lesson %s: status already %s, nothing to do",
+                                   self.lesson.pk, old)
+                    return
+
+                if self.status not in STATUS_TRANSITIONS[old]:
+                    logger.warning("lesson %s: forbidden transition %s→%s",
+                                   self.lesson.pk, old, self.status)
+                    raise ValidationError(
+                        {"status": _("A lesson cannot go from %(old)s to %(new)s.")
+                                   % {"old": old, "new": self.status}}
+                    )
+
                 entering = old not in CHARGED and self.status in CHARGED
                 leaving = old in CHARGED and self.status not in CHARGED
 
@@ -45,11 +79,11 @@ class LessonChangeStatus:
                     teacher_code = TransactionCode.TEACHER_REFUND
                 else:
                     self.lesson.save()
-                    logger.warning("lesson %s: no-op transition %s→%s",
+                    logger.info("lesson %s: status-only transition %s→%s (no money)",
                                    self.lesson.pk, old, self.status)
                     return
 
-                teacher_price, teacher_currency, _ = self.get_teacher_price()
+                teacher_price, teacher_currency, _source = self.get_teacher_price()
                 register_transaction(
                     self.lesson.teacher.account,
                     teacher_price,
@@ -85,6 +119,8 @@ class LessonChangeStatus:
 
                 self.lesson.save()
                 logger.info("lesson %s: %s→%s applied", self.lesson.pk, old, self.status)
+        except ValidationError:
+            raise
         except Exception:
             logger.exception("lesson %s: applying failed → %s", self.lesson.pk, self.status)
             raise
@@ -131,9 +167,10 @@ class LessonListChangeStatus:
 
     def update(self):
         count = 0
-        for lesson in self.lessons:
-            if lesson.status != self.status:
-                LessonChangeStatus(lesson, self.status).apply()
-                count += 1
+        with transaction.atomic():
+            for lesson in self.lessons:
+                if lesson.status != self.status:
+                    LessonChangeStatus(lesson, self.status).apply()
+                    count += 1
 
         return count

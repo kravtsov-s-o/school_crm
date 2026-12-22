@@ -1,4 +1,4 @@
-from core.serializers import BriefRelatedField, SanitizedHTMLField
+from core.serializers.helpers import BriefRelatedField, SanitizedHTMLField
 from lessons.models import Lesson
 from lessons.serializers.common import BaseLessonSerializer
 from school_settings.models import Duration, Language, LessonType

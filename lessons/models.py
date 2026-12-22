@@ -11,6 +11,7 @@ class Lesson(TimeStampMixin):
         PLANNED = "planned", _("Planned")
         CONDUCTED = "conducted", _("Conducted")
         MISSED = "missed", _("Missed")
+        ANNULLED = "annulled", _("Annulled")
 
     teacher = models.ForeignKey(
         "users.TeacherProfile",

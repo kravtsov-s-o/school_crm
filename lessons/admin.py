@@ -1,4 +1,5 @@
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from lessons.forms import LessonAdminForm
@@ -10,7 +11,11 @@ from lessons.services import LessonListChangeStatus
 def change_lesson_status_action(status, message_level):
     def action(modeladmin, request, queryset):
         lessons_to_change = LessonListChangeStatus(queryset, status)
-        count = lessons_to_change.update()
+        try:
+            count = lessons_to_change.update()
+        except ValidationError as error:
+            messages.error(request, "; ".join(error.messages))
+            return
         messages.add_message(
             request,
             message_level,
@@ -26,6 +31,7 @@ def change_lesson_status_action(status, message_level):
 make_conducted = change_lesson_status_action(Lesson.Status.CONDUCTED, messages.SUCCESS)
 make_planned = change_lesson_status_action(Lesson.Status.PLANNED, messages.SUCCESS)
 make_missed = change_lesson_status_action(Lesson.Status.MISSED, messages.SUCCESS)
+make_annulled = change_lesson_status_action(Lesson.Status.ANNULLED, messages.WARNING)
 
 
 @admin.register(Lesson)
@@ -58,7 +64,7 @@ class LessonAdmin(admin.ModelAdmin):
         "notes",
         "homework",
     )
-    readonly_fields = ("lesson_price", "lesson_currency")
+    readonly_fields = ("status", "lesson_price", "lesson_currency")
     filter_horizontal = ("students",)
     autocomplete_fields = ("students", "teacher", "language", "duration")
     form = LessonAdminForm
@@ -76,4 +82,4 @@ class LessonAdmin(admin.ModelAdmin):
     def get_topic(self, obj):
         return obj.topic[:30]
 
-    actions = [make_conducted, make_planned, make_missed]
+    actions = [make_conducted, make_planned, make_missed, make_annulled]

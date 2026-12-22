@@ -48,6 +48,11 @@ class TeacherLessonCabinetViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if instance.status != Lesson.Status.PLANNED:
             raise PermissionDenied(_("Only planned lessons can be deleted."))
+        if instance.transactions.exists():
+            raise PermissionDenied(
+                _("Cannot delete: this lesson has financial transactions."
+                  "Change its status to Annulled instead.")
+            )
         instance.delete()
 
     @extend_schema(request=LessonStatusSerializer, responses=TeacherLessonCabinetSerializer)
