@@ -1,7 +1,8 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
-from rest_framework.permissions import DjangoModelPermissions, IsAdminUser
+from rest_framework.permissions import IsAdminUser
 
+from core.permissions import DjangoModelPermissionsWithView
 from finance.filters import TransactionFilter
 from finance.models import Transaction
 from finance.serializers.admin.transaction import TransactionAdminSerializer
@@ -14,7 +15,7 @@ class TransactionAdminViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
     Append-only: no update/delete. Amount is sent positive and signed by the
     transaction direction on save."""
 
-    permission_classes = (IsAdminUser, DjangoModelPermissions)
+    permission_classes = (IsAdminUser, DjangoModelPermissionsWithView)
     serializer_class = TransactionAdminSerializer
     queryset = (Transaction.objects.select_related(
         "account__student_profile__user",

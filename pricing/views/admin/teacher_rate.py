@@ -1,7 +1,8 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
-from rest_framework.permissions import DjangoModelPermissions, IsAdminUser
+from rest_framework.permissions import IsAdminUser
 
+from core.permissions import DjangoModelPermissionsWithView
 from pricing.models import TeacherRate
 from pricing.serializers.admin.teacher_rate import (
     TeacherRateAdminListSerializer,
@@ -12,7 +13,7 @@ from pricing.serializers.admin.teacher_rate import (
 @extend_schema(tags=["Admin: Teacher Rate"])
 class TeacherRateAdminViewSet(viewsets.ModelViewSet):
     """Admin CRUD for the Teacher Rate grid."""
-    permission_classes = (IsAdminUser, DjangoModelPermissions)
+    permission_classes = (IsAdminUser, DjangoModelPermissionsWithView)
 
     def get_serializer_class(self):
         if self.action == "list":

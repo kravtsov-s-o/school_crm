@@ -1,7 +1,8 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
-from rest_framework.permissions import DjangoModelPermissions, IsAdminUser
+from rest_framework.permissions import IsAdminUser
 
+from core.permissions import DjangoModelPermissionsWithView
 from pricing.models import PersonalPlan
 from pricing.serializers.admin.personal_plan import (
     PersonalPlanAdminListSerializer,
@@ -12,7 +13,7 @@ from pricing.serializers.admin.personal_plan import (
 @extend_schema(tags=["Admin: Personal Plan"])
 class PersonalPlanAdminViewSet(viewsets.ModelViewSet):
     """Admin CRUD for the Personal Plan grid."""
-    permission_classes = (IsAdminUser, DjangoModelPermissions)
+    permission_classes = (IsAdminUser, DjangoModelPermissionsWithView)
 
     def get_serializer_class(self):
         if self.action == "list":

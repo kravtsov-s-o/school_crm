@@ -3,9 +3,10 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import DjangoModelPermissions, IsAdminUser
+from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
+from core.permissions import DjangoModelPermissionsWithView
 from lessons.filters import LessonFilter
 from lessons.models import Lesson
 from lessons.serializers.admin.lesson import (
@@ -22,7 +23,7 @@ class LessonAdminViewSet(viewsets.ModelViewSet):
     (which move money)
     go through the change-status action. Only planned lessons can be deleted."""
 
-    permission_classes = (IsAdminUser, DjangoModelPermissions)
+    permission_classes = (IsAdminUser, DjangoModelPermissionsWithView)
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -45,6 +46,11 @@ class LessonAdminViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if instance.status != Lesson.Status.PLANNED:
             raise PermissionDenied(_("Only planned lessons can be deleted."))
+        if instance.transactions.exists():
+            raise PermissionDenied(
+                _("Cannot delete: this lesson has financial transactions."
+                  "Change its status to Annulled instead.")
+            )
         instance.delete()
 
     @extend_schema(request=LessonStatusSerializer, responses=LessonAdminSerializer)

@@ -4,8 +4,9 @@ from django.db.models import Sum
 from django.db.models.functions import Coalesce
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
-from rest_framework.permissions import DjangoModelPermissions, IsAdminUser
+from rest_framework.permissions import IsAdminUser
 
+from core.permissions import DjangoModelPermissionsWithView
 from users.models import TeacherProfile
 from users.serializers.admin.teacher import (
     TeacherAdminCreateSerializer,
@@ -24,7 +25,7 @@ class TeacherViewSet(mixins.CreateModelMixin,
     (User account + TeacherProfile) in one form. No delete: deactivate via the
     ``is_teacher`` flag / ``is_active``."""
 
-    permission_classes = (IsAdminUser, DjangoModelPermissions)
+    permission_classes = (IsAdminUser, DjangoModelPermissionsWithView)
     queryset = (TeacherProfile.objects
                 .select_related("user", "currency", "account", "grade")
                 .prefetch_related("languages", "lesson_types")
