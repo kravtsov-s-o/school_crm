@@ -10,7 +10,8 @@ from lessons.views.cabinet.teacher_lesson import TeacherLessonCabinetViewSet
 from school_settings.views.cabinet.duration import DurationCabinetViewSet
 from users.views.cabinet.account import AccountCabinetView
 from users.views.cabinet.avatar import AvatarCabinetView
-from users.views.cabinet.password import ChangePasswordView
+from users.views.cabinet.change_email import ChangeEmailConfirmView, ChangeEmailView
+from users.views.cabinet.change_password import ChangePasswordView
 from users.views.cabinet.student import StudentCabinetView
 from users.views.cabinet.teacher import TeacherCabinetView
 from users.views.cabinet.teacher_card import TeacherCardCabinetViewSet
@@ -38,5 +39,7 @@ urlpatterns = [
     path("student/", StudentCabinetView.as_view()),
     path("teacher/", TeacherCabinetView.as_view()),
     path("change-password/", ChangePasswordView.as_view(), name="change_password"),
+    path("change-email/", ChangeEmailView.as_view(), name="change-email",),
+    path("change-email/confirm/", ChangeEmailConfirmView.as_view(), name="change-email-confirm",),
     *router.urls,
 ]
