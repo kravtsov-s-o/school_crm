@@ -15,10 +15,10 @@ def test_conduct_logs_transition(lesson, caplog):
 
 
 @pytest.mark.django_db
-def test_no_op_logs_warning(lesson, caplog):
+def test_status_only_transition_logs_info(lesson, caplog):
     LessonChangeStatus(lesson, Lesson.Status.CONDUCTED).apply()
     caplog.clear()
-    caplog.set_level(logging.WARNING)
+    caplog.set_level(logging.INFO)
     LessonChangeStatus(lesson, Lesson.Status.MISSED).apply()
-    assert any(r.levelname == "WARNING" for r in caplog.records)
-    assert "no-op" in caplog.text
+    assert any(r.levelname == "INFO" for r in caplog.records)
+    assert "status-only" in caplog.text
