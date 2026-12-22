@@ -11,8 +11,7 @@ from finance.services import signed_amount
 # Create your models here.
 class Account(TimeStampMixin):
     def __str__(self):
-        owner = self.owner
-        return f"Account: {owner}" if owner else f"Account #{self.pk}"
+        return self.owner
 
     def __repr__(self):
         return self.__str__()
@@ -23,9 +22,25 @@ class Account(TimeStampMixin):
 
     @property
     def owner(self):
+        for name, label in (
+                ("student_profile", "Student"),
+                ("teacher_profile", "Teacher"),
+                ("company", "Company"),
+        ):
+            try:
+                return f"{label}: {getattr(self, name)}"
+            except ObjectDoesNotExist:  # noqa: S112
+                continue
+        return f"Account #{self.pk}"
+
+    @property
+    def currency(self):
+        """The account's currency, taken from its owner — an account has no
+        currency column of its own. ``None`` while the owner's profile is still
+        incomplete (currency is nullable on both profiles)."""
         for name in ("student_profile", "teacher_profile", "company"):
             try:
-                return getattr(self, name)
+                return getattr(self, name).currency
             except ObjectDoesNotExist:  # noqa: S112
                 continue
         return None
@@ -82,7 +97,7 @@ class Transaction(TimeStampMixin):
     )
     type = models.CharField(
         choices=TransactionCode.choices,
-        max_length=15,
+        max_length=20,
         verbose_name=_("Transaction Type"),
     )
     amount = models.DecimalField(
@@ -112,6 +127,13 @@ class Transaction(TimeStampMixin):
     def save(self, *args, **kwargs):
         if self.pk:
             raise ValidationError(_("Object can't be changed."))
+
+        account_currency = self.account.currency
+        if account_currency is not None and account_currency.pk != self.currency_id:
+            raise ValidationError(
+                {"currency": _("Transaction currency must match the account currency (%(code)s).")
+                             % {"code": account_currency.code}}
+            )
 
         self.amount = signed_amount(self.amount, self.type)
 

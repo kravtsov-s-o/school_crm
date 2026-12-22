@@ -12,5 +12,5 @@ class AccountBriefSerializer(serializers.ModelSerializer):
         model = Account
         fields = ("id", "owner")
 
-    def get_owner(self, obj) -> str | None:
-        return str(obj.owner) if obj.owner else None
+    def get_owner(self, obj) -> str:
+        return str(obj)

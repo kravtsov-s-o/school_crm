@@ -1,6 +1,7 @@
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from core.serializers import BriefRelatedField
+from core.serializers.helpers import BriefRelatedField
 from finance.models import Account, Transaction, TransactionCode
 from finance.serializers.common import AccountBriefSerializer
 from school_settings.models import Currency
@@ -18,6 +19,19 @@ class TransactionAdminSerializer(serializers.ModelSerializer):
     currency = BriefRelatedField(CurrencyBriefSerializer, queryset=Currency.objects.all())
     type = serializers.ChoiceField(choices=[(c.value, c.label) for c in MANUAL_TYPES])
     lesson = serializers.StringRelatedField(read_only=True)
+
+    def validate(self, attrs):
+        """The account's currency is fixed by its owner, so a manual entry in
+        another currency would silently corrupt the balance."""
+        account = attrs["account"]
+        currency = attrs["currency"]
+
+        if account.currency is not None and account.currency.pk != currency.pk:
+            raise serializers.ValidationError(
+                {"currency": _("This account is kept in %(code)s.")
+                             % {"code": account.currency.code}}
+            )
+        return attrs
 
     class Meta:
         model = Transaction

@@ -9,4 +9,4 @@ class TransactionFilter(django_filters.FilterSet):
 
     class Meta:
         model = Transaction
-        fields = ("type", "currency", "date_from", "date_to")
+        fields = ("type", "currency", "account", "date_from", "date_to")
