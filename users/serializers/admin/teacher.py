@@ -1,7 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 
-from core.serializers import BriefRelatedField, SanitizedHTMLField
+from core.serializers.helpers import BriefRelatedField, SanitizedHTMLField
 from school_settings.models import Currency, Language, LessonType, TeacherGrade
 from school_settings.serializers.common import (
     CurrencyBriefSerializer,

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from core.serializers import BalanceSerializerMixin, SanitizedHTMLField
+from core.serializers.helpers import BalanceSerializerMixin, SanitizedHTMLField
 from school_settings.serializers.common import (
     CurrencyBriefSerializer,
     LanguageBriefSerializer,

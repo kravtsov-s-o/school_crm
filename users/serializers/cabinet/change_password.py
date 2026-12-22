@@ -16,3 +16,11 @@ class ChangePasswordSerializer(serializers.Serializer):
         if not user.check_password(value):
             raise serializers.ValidationError("Current password is incorrect")
         return value
+
+
+class ChangePasswordResponseSerializer(serializers.Serializer):
+    """Reply to a successful password change — a fresh access token, so the
+    device that changed the password is not logged out with the others."""
+
+    detail = serializers.CharField()
+    access = serializers.CharField()

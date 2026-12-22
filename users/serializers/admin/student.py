@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from companies.models import Company
 from companies.serializers.common import CompanyBriefSerializer
-from core.serializers import BriefRelatedField
+from core.serializers.helpers import BriefRelatedField
 from pricing.models import PersonalPlan
 from pricing.serializers.common import PersonalPlanBriefSerializer
 from school_settings.models import Currency, Language

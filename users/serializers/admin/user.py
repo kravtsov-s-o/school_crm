@@ -1,9 +1,12 @@
+from django.contrib.auth.models import Group
 from django.db import transaction
 from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 from timezone_field.rest_framework import TimeZoneSerializerField
 
+from core.serializers.groups import GroupBriefSerializer
+from core.serializers.helpers import BriefRelatedField
 from users.models import User
 from users.serializers.common import validate_password_strength
 
@@ -13,7 +16,7 @@ class UserAdminListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("id", "username", "first_name", "last_name", "email",
+        fields = ("id", "avatar", "username", "first_name", "last_name", "email",
                   "is_teacher", "is_student", "is_active", "is_staff", "is_superuser")
 
 
@@ -25,12 +28,13 @@ class UserAdminSerializer(UserAdminListSerializer):
     phone = PhoneNumberField(required=False, allow_null=True,
                              validators=[UniqueValidator(queryset=User.objects.all())])
     timezone = TimeZoneSerializerField()
+    groups = BriefRelatedField(GroupBriefSerializer, many=True,
+                               queryset=Group.objects.all())
 
     class Meta(UserAdminListSerializer.Meta):
         model = User
         fields = (*UserAdminListSerializer.Meta.fields,
-                  "timezone", "phone", "avatar",
-                  "groups", "user_permissions")
+                  "timezone", "phone", "avatar", "groups")
         read_only_fields = ("id", "avatar")
 
 
@@ -47,16 +51,14 @@ class UserAdminCreateSerializer(UserAdminSerializer):
     @transaction.atomic
     def create(self, validated_data):
         """Create the User with a hashed password, then assign the M2M
-        ``groups``/``user_permissions`` after the row exists."""
+        ``groups`` after the row exists."""
         password = validated_data.pop("password")
 
         groups = validated_data.pop("groups", [])
-        perms = validated_data.pop("user_permissions", [])
         user = User(**validated_data)
         user.set_password(password)
         user.save()
         user.groups.set(groups)
-        user.user_permissions.set(perms)
 
         return user
 

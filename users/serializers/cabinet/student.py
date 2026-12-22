@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from companies.serializers.common import CompanyBriefSerializer
-from core.serializers import BalanceSerializerMixin
+from core.serializers.helpers import BalanceSerializerMixin
 from pricing.serializers.common import PersonalPlanBriefSerializer
 from school_settings.serializers.common import CurrencyBriefSerializer, LanguageBriefSerializer
 from users.models import StudentProfile

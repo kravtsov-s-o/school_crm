@@ -13,11 +13,15 @@ class AccountCabinetSerializer(serializers.ModelSerializer):
     phone = PhoneNumberField(required=False, allow_null=True,
                              validators=[UniqueValidator(queryset=User.objects.all())])
     timezone = TimeZoneSerializerField()
+    permissions = serializers.SerializerMethodField()
+
+    def get_permissions(self, obj) -> list[str]:
+        return sorted(obj.get_all_permissions())
 
     class Meta:
         model = User
         fields = ("id", "email", "first_name", "last_name", "username",
                   "timezone", "phone", "avatar",
-                  "is_student", "is_teacher", "is_staff", "is_superuser")
+                  "is_student", "is_teacher", "is_staff", "is_superuser", "permissions")
         read_only_fields = ("id", "email", "is_student", "is_teacher",
                             "avatar", "is_staff", "is_superuser")

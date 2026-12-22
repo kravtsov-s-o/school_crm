@@ -12,11 +12,15 @@ class TeacherStudentsViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
+    """A teacher's own students — read-only list/detail plus PATCH of
+    ``meeting_url`` (the teacher keeps the student's room link up to date).
+    Scoped through the ``teacher`` M2M, so a teacher never sees someone else's."""
+
     serializer_class = TeacherStudentsCabinetSerializer
     search_fields = ("user__first_name", "user__last_name", "user__email")
 
     def get_queryset(self):
-        if getattr(self.request, "swagger_fake_view", False):
+        if getattr(self, "swagger_fake_view", False):
             return StudentProfile.objects.none()
 
         return (StudentProfile.objects
