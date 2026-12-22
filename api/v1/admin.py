@@ -1,6 +1,7 @@
 from rest_framework.routers import DefaultRouter
 
 from companies.views.admin.company import CompanyAdminViewSet
+from core.views.groups import GroupViewSet, PermissionViewSet
 from finance.views.admin.account import AccountAdminViewSet
 from finance.views.admin.transaction import TransactionAdminViewSet
 from lessons.views.admin.lesson import LessonAdminViewSet
@@ -21,6 +22,8 @@ router = DefaultRouter()
 router.register("users", UserAdminViewSet, basename="user")
 router.register("students", StudentViewSet, basename="student")
 router.register("teachers", TeacherViewSet, basename="teacher")
+router.register("groups", GroupViewSet, basename="group")
+router.register("permissions", PermissionViewSet, basename="permission")
 
 router.register("languages", LanguageAdminViewSet, basename="language")
 router.register("currencies", CurrencyAdminViewSet, basename="currency")
