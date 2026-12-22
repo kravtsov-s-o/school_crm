@@ -2,7 +2,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from companies.models import Company
-from core.serializers import BriefRelatedField
+from core.serializers.helpers import BriefRelatedField
 from pricing.models import PersonalPlan
 from pricing.serializers.common import PersonalPlanBriefSerializer
 from school_settings.models import Currency
@@ -37,4 +37,12 @@ class CompanyAdminSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"personal_plans": _("All plans must match the company currency.")}
             )
+
+        if (currency is not None and self.instance is not None
+                and self.instance.students.exclude(currency=currency).exists()):
+            raise serializers.ValidationError(
+                {"currency": _("Cannot change the currency: this company has students "
+                               "kept in another currency.")}
+            )
+
         return attrs
