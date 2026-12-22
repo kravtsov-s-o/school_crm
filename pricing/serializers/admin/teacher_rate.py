@@ -1,4 +1,4 @@
-from core.serializers import BriefRelatedField
+from core.serializers.helpers import BriefRelatedField
 from pricing.models import TeacherRate, TeacherRateRow
 from pricing.serializers.admin.base_price import PriceAdminBaseSerializer, PriceRowBaseSerializer
 from school_settings.models import TeacherGrade

@@ -2,7 +2,7 @@ from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from core.serializers import BriefRelatedField
+from core.serializers.helpers import BriefRelatedField
 from school_settings.models import Currency, Duration, Language, LessonType
 from school_settings.serializers.common import (
     CurrencyBriefSerializer,
