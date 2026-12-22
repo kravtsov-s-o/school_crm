@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from core.serializers.helpers import BriefRelatedField, SanitizedHTMLField
 from lessons.models import Lesson
-from lessons.serializers.common import BaseLessonSerializer
+from lessons.serializers.common import AllowedTransitionsMixin, BaseLessonSerializer
 from school_settings.models import Duration, Language, LessonType
 from school_settings.serializers.common import (
     CurrencyBriefSerializer,
@@ -20,7 +20,7 @@ class LessonStatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=Lesson.Status.choices)
 
 
-class LessonAdminSerializer(BaseLessonSerializer):
+class LessonAdminSerializer(AllowedTransitionsMixin, BaseLessonSerializer):
     """Admin CRUD for a lesson's details. ``status`` / ``lesson_price`` /
     ``lesson_currency`` are read-only — status transitions go through the
     change-status action (which moves money); price/currency are derived there.
@@ -39,13 +39,13 @@ class LessonAdminSerializer(BaseLessonSerializer):
     class Meta:
         model = Lesson
         fields = ("id", "teacher", "language", "lesson_type",
-                  "status", "start_at", "duration", "students",
+                  "status", "allowed_transitions", "start_at", "duration", "students",
                   "meeting_url", "topic", "notes", "homework",
                   "lesson_price", "lesson_currency")
         read_only_fields = ("id", "status", "lesson_price", "lesson_currency")
 
 
-class LessonAdminListSerializer(serializers.ModelSerializer):
+class LessonAdminListSerializer(AllowedTransitionsMixin, serializers.ModelSerializer):
     """Compact lesson row for the admin list — no notes/homework/meeting_url."""
 
     teacher = TeacherBriefSerializer(read_only=True)
@@ -57,5 +57,5 @@ class LessonAdminListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Lesson
         fields = ("id", "teacher", "language", "lesson_type",
-                  "status", "start_at", "duration", "students",
-                  "topic")
+                  "status", "allowed_transitions", "start_at",
+                  "duration", "students", "topic")

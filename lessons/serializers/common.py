@@ -1,5 +1,9 @@
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+
+from lessons.models import Lesson
+from lessons.services import STATUS_TRANSITIONS
 
 
 class BaseLessonSerializer(serializers.ModelSerializer):
@@ -32,3 +36,19 @@ class BaseLessonSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"students": _("Max students: {n}.").format(n=lesson_type.max_participants)})
         return attrs
+
+
+class AllowedTransitionsMixin(serializers.Serializer):
+    """Adds read-only ``allowed_transitions`` — the statuses this lesson may move
+    to right now. The rules live in ``lessons.services.STATUS_TRANSITIONS``; this
+    field exists so the UI builds its status menu from the backend instead of
+    keeping a second copy of the table."""
+
+    allowed_transitions = serializers.SerializerMethodField()
+
+    @extend_schema_field(
+        serializers.ListField(child=serializers.ChoiceField(choices=Lesson.Status.choices))
+    )
+    def get_allowed_transitions(self, obj) -> list[str]:
+        allowed = STATUS_TRANSITIONS.get(obj.status, ())
+        return [status for status in Lesson.Status.values if status in allowed]

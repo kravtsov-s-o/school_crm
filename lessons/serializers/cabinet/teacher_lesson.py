@@ -1,6 +1,6 @@
 from core.serializers.helpers import BriefRelatedField, SanitizedHTMLField
 from lessons.models import Lesson
-from lessons.serializers.common import BaseLessonSerializer
+from lessons.serializers.common import AllowedTransitionsMixin, BaseLessonSerializer
 from school_settings.models import Duration, Language, LessonType
 from school_settings.serializers.common import (
     DurationBriefSerializer,
@@ -11,7 +11,7 @@ from users.models import StudentProfile
 from users.serializers.common import StudentBriefSerializer, TeacherBriefSerializer
 
 
-class TeacherLessonCabinetListSerializer(BaseLessonSerializer):
+class TeacherLessonCabinetListSerializer(AllowedTransitionsMixin, BaseLessonSerializer):
     """A teacher's own lesson list"""
 
     teacher = TeacherBriefSerializer(read_only=True)
@@ -23,8 +23,8 @@ class TeacherLessonCabinetListSerializer(BaseLessonSerializer):
 
     class Meta:
         model = Lesson
-        fields = ("id", "teacher", "language", "lesson_type", "status", "start_at",
-                  "duration", "students", "topic")
+        fields = ("id", "teacher", "language", "lesson_type", "status",
+                  "allowed_transitions", "start_at", "duration", "students", "topic")
 
 
 class TeacherLessonCabinetSerializer(TeacherLessonCabinetListSerializer):
