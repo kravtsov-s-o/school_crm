@@ -1,7 +1,8 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
-from rest_framework.permissions import DjangoModelPermissions, IsAdminUser
+from rest_framework.permissions import IsAdminUser
 
+from core.permissions import DjangoModelPermissionsWithView
 from school_settings.models import LessonType
 from school_settings.serializers.admin.lesson_type import LessonTypeAdminSerializer
 
@@ -10,7 +11,7 @@ from school_settings.serializers.admin.lesson_type import LessonTypeAdminSeriali
 class LessonTypeAdminViewSet(viewsets.ModelViewSet):
     """Admin CRUD for lesson types."""
 
-    permission_classes = (IsAdminUser, DjangoModelPermissions)
+    permission_classes = (IsAdminUser, DjangoModelPermissionsWithView)
     serializer_class = LessonTypeAdminSerializer
     queryset = LessonType.objects.all()
     filterset_fields = ("duration_affects_price", "is_active",)
