@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.encoding import force_str
@@ -19,10 +18,13 @@ from authentication.serializers import (
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
 )
-from authentication.services import send_set_password_email
-
-REFRESH_COOKIE = "refresh_token"
-REFRESH_COOKIE_PATH = "/api/auth/"
+from authentication.services import (
+    REFRESH_COOKIE,
+    REFRESH_COOKIE_PATH,
+    revoke_user_tokens,
+    send_set_password_email,
+    set_refresh_cookie,
+)
 
 User = get_user_model()
 
@@ -33,6 +35,7 @@ class PasswordResetRequestView(APIView):
     200 and never reveals whether the email is registered (anti-enumeration)."""
 
     permission_classes = (AllowAny,)
+    throttle_scope = "password_reset"
 
     def post(self, request, *args, **kwargs):
         serializer = PasswordResetRequestSerializer(data=request.data)
@@ -49,7 +52,8 @@ class PasswordResetRequestView(APIView):
 class PasswordResetConfirmView(APIView):
     """Complete a password reset — validate uid + token and set the new password."""
 
-    permission_classes = [AllowAny]
+    permission_classes = (AllowAny,)
+    throttle_scope = "password_reset"
 
     def post(self, request):
         serializer = PasswordResetConfirmSerializer(data=request.data)
@@ -66,27 +70,17 @@ class PasswordResetConfirmView(APIView):
 
         user.set_password(d["new_password"])
         user.save(update_fields=["password"])
+        revoke_user_tokens(user)
         return Response(status=status.HTTP_200_OK)
 
 
-def set_refresh_cookie(response, refresh):
-    response.set_cookie(
-        REFRESH_COOKIE,
-        refresh,
-        max_age=int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
-        httponly=True,
-        secure=not settings.DEBUG,
-        samesite="Lax",
-        path=REFRESH_COOKIE_PATH,
-    )
-
-
 class CookieTokenObtainPairView(TokenObtainPairView):
+    throttle_scope = "login"
+
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
         if response.status_code == 200:
             set_refresh_cookie(response, response.data.pop("refresh"))
-            response.data = response.data  # пересобираем тело без refresh
         return response
 
 
