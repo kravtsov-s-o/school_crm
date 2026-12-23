@@ -24,7 +24,7 @@ class BaseLessonSerializer(serializers.ModelSerializer):
                     {"students": _("All students must have one currency.")}
                 )
 
-        if lesson_type is not None and students:
+        if lesson_type is not None:
             count = len(students)
             if (lesson_type.min_participants is None
                     and lesson_type.max_participants is None and count != 1):

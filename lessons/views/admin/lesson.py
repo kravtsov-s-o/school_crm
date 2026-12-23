@@ -6,7 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
-from core.permissions import DjangoModelPermissionsWithView
+from core.permissions import CanChangeLesson, DjangoModelPermissionsWithView
 from lessons.filters import LessonFilter
 from lessons.models import Lesson
 from lessons.serializers.admin.lesson import (
@@ -55,7 +55,7 @@ class LessonAdminViewSet(viewsets.ModelViewSet):
 
     @extend_schema(request=LessonStatusSerializer, responses=LessonAdminSerializer)
     @action(detail=True, methods=["post"], url_path="change-status",
-            permission_classes=[IsAdminUser])
+            permission_classes=[IsAdminUser, CanChangeLesson])
     def change_status(self, request, pk=None):
         lesson = self.get_object()
         serializer = LessonStatusSerializer(data=request.data)
