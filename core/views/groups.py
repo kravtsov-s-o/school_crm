@@ -1,8 +1,9 @@
 from django.contrib.auth.models import Group, Permission
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
-from rest_framework.permissions import DjangoModelPermissions, IsAdminUser
+from rest_framework.permissions import IsAdminUser
 
+from core.permissions import DjangoModelPermissionsWithView
 from core.serializers.groups import GroupSerializer, PermissionSerializer
 
 EXCLUDED_APPS = ('token_blacklist',)
@@ -31,4 +32,4 @@ class GroupViewSet(viewsets.ModelViewSet):
 
     queryset = Group.objects.prefetch_related('permissions')
     serializer_class = GroupSerializer
-    permission_classes = [IsAdminUser, DjangoModelPermissions]
+    permission_classes = [IsAdminUser, DjangoModelPermissionsWithView]
