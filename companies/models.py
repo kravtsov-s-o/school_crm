@@ -1,8 +1,12 @@
+import logging
+
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core._mixins import TimeStampMixin
+
+logger = logging.getLogger(__name__)
 
 
 # Create your models here.
@@ -40,6 +44,11 @@ class Company(TimeStampMixin):
 
     def __repr__(self):
         return self.__str__()
+
+    def delete(self, *args, **kwargs):
+        self.is_active = False
+        self.save(update_fields=["is_active"])
+        logger.info("company %s deactivated", self.name)
 
     class Meta:
         verbose_name = _("Company")
