@@ -1,7 +1,10 @@
 from decimal import Decimal
 
 import pytest
+from django.conf import settings
+from django.core.cache import cache
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from lessons.models import Lesson
 from pricing.models import (
@@ -13,6 +16,13 @@ from pricing.models import (
     TeacherRateRow,
 )
 from users.models import User
+
+
+def pytest_configure():
+    """Tests create users by the dozen and PBKDF2 costs tens of
+    milliseconds each. Hash strength is irrelevant to permission and
+    scoping checks, so the run uses the cheapest hasher available."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
 @pytest.fixture
@@ -185,3 +195,36 @@ def lesson(
     )
     lesson.students.add(student)
     return lesson
+
+
+# --- API ---------------------------------------------------------------------
+
+@pytest.fixture
+def api_client():
+    """Unauthenticated DRF client — the starting point of every API test."""
+    return APIClient()
+
+
+@pytest.fixture
+def auth_client(api_client):
+    """Factory returning a client that acts as the given user.
+
+    Built on ``force_authenticate``, so the JWT layer is skipped on purpose:
+    these tests are about permissions and querysets, not about token parsing.
+    The token flow itself has its own tests in ``authentication/tests``."""
+
+    def _login(user):
+        api_client.force_authenticate(user=user)
+        return api_client
+
+    return _login
+
+
+@pytest.fixture(autouse=True)
+def _clear_throttle_cache():
+    """Throttle counters live in the default cache, which is in-process and
+    shared by the whole test session. Without this the eleventh login test of
+    a run would get a 429 instead of the answer it asserts on."""
+    cache.clear()
+    yield
+    cache.clear()
