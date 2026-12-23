@@ -63,6 +63,36 @@ class UserAdminCreateSerializer(UserAdminSerializer):
         return user
 
 
+# Staff status, superuser status and group membership belong to the Users
+# page. The student/teacher forms check only ``*_studentprofile`` /
+# ``*_teacherprofile`` rights, so leaving these writable there would make
+# the right to enrol a person the right to hand out administration.
+# ``is_student`` / ``is_teacher`` stay: each form shows and sets its own flag.
+NESTED_USER_EXCLUDED = ("is_staff", "is_superuser", "groups")
+
+
+def _without_privileged(fields):
+    return tuple(field for field in fields if field not in NESTED_USER_EXCLUDED)
+
+
+class NestedUserAdminSerializer(UserAdminSerializer):
+    """The ``user`` block inside the student/teacher admin form, on update."""
+
+    groups = None
+
+    class Meta(UserAdminSerializer.Meta):
+        fields = _without_privileged(UserAdminSerializer.Meta.fields)
+
+
+class NestedUserAdminCreateSerializer(UserAdminCreateSerializer):
+    """The ``user`` block inside the student/teacher admin form, on create."""
+
+    groups = None
+
+    class Meta(UserAdminCreateSerializer.Meta):
+        fields = _without_privileged(UserAdminCreateSerializer.Meta.fields)
+
+
 class UserAdminSetPasswordSerializer(serializers.Serializer):
     """Payload for the admin set-password action: a single validated
     ``password``, no old password required."""

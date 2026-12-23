@@ -9,12 +9,6 @@ TEACHERS_URL = reverse("teacher-list")
 
 PASSWORD = "New-Pass-7kd"
 
-# The rights gap the three xfail tests below pin down
-ESCALATION_GAP = (
-    "Known gap: the nested user serializer exposes is_staff / is_superuser / groups, "
-    "while the viewset only checks the *_profile right. Remove the marker once closed."
-)
-
 
 def _nested_user(**overrides):
     return {
@@ -74,6 +68,7 @@ def test_creating_a_student_builds_the_account_too(auth_client, make_staff, stud
     staff = make_staff("users.view_studentprofile", "users.add_studentprofile")
     response = auth_client(staff).post(STUDENTS_URL, student_payload, format="json")
     assert response.status_code == 201
+    assert response.data["user"]["is_student"] is True
 
     created = User.objects.get(email="fresh@mail.loc")
     assert created.is_student is True
@@ -82,7 +77,6 @@ def test_creating_a_student_builds_the_account_too(auth_client, make_staff, stud
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(strict=True, reason=ESCALATION_GAP)
 def test_creating_a_student_cannot_mint_a_superuser(auth_client, make_staff, student_payload):
     """``add_studentprofile`` must not be a path to ``add_user`` with every flag
     attached — otherwise the right to enrol students is the right to make
@@ -97,7 +91,6 @@ def test_creating_a_student_cannot_mint_a_superuser(auth_client, make_staff, stu
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(strict=True, reason=ESCALATION_GAP)
 def test_updating_a_student_cannot_mint_a_superuser(auth_client, make_staff, student):
     """The same hole on the update path: the right to edit a student must not
     be the right to promote them."""
@@ -191,6 +184,7 @@ def test_creating_a_teacher_builds_the_account_too(auth_client, make_staff, teac
     staff = make_staff("users.view_teacherprofile", "users.add_teacherprofile")
     response = auth_client(staff).post(TEACHERS_URL, teacher_payload, format="json")
     assert response.status_code == 201
+    assert response.data["user"]["is_teacher"] is True
 
     created = User.objects.get(email="fresh@mail.loc")
     assert created.is_teacher is True
@@ -198,7 +192,6 @@ def test_creating_a_teacher_builds_the_account_too(auth_client, make_staff, teac
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(strict=True, reason=ESCALATION_GAP)
 def test_creating_a_teacher_cannot_mint_a_superuser(auth_client, make_staff, teacher_payload):
     """Teachers go through the same nested serializers, so a fix has to cover
     both endpoints and not just the student one."""

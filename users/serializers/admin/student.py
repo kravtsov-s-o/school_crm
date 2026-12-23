@@ -10,7 +10,10 @@ from pricing.serializers.common import PersonalPlanBriefSerializer
 from school_settings.models import Currency, Language
 from school_settings.serializers.common import CurrencyBriefSerializer, LanguageBriefSerializer
 from users.models import StudentProfile, TeacherProfile
-from users.serializers.admin.user import UserAdminCreateSerializer, UserAdminSerializer
+from users.serializers.admin.user import (
+    NestedUserAdminCreateSerializer,
+    NestedUserAdminSerializer,
+)
 from users.serializers.common import TeacherBriefSerializer, UserBriefSerializer
 
 
@@ -75,7 +78,7 @@ class StudentAdminCreateSerializer(StudentAdminBaseSerializer):
     """Admin student creation in one form: nested user (with password) + profile.
     Sets ``is_student`` so the signal makes the profile, which ``create()`` fills."""
 
-    user = UserAdminCreateSerializer()
+    user = NestedUserAdminCreateSerializer()
 
     @transaction.atomic
     def create(self, validated_data):
@@ -101,7 +104,7 @@ class StudentAdminSerializer(StudentAdminBaseSerializer):
     """Admin student retrieve/update: nested editable user + profile fields,
     updated together in one atomic call."""
 
-    user = UserAdminSerializer()
+    user = NestedUserAdminSerializer()
 
     @transaction.atomic
     def update(self, instance, validated_data):
