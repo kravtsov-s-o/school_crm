@@ -8,4 +8,5 @@ class DurationCabinetSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Duration
-        fields = ("id", "minutes")
+        fields = ("id", "minutes", "is_system")
+        read_only_fields = fields
