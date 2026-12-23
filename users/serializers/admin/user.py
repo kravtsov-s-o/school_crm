@@ -38,6 +38,26 @@ class UserAdminSerializer(UserAdminListSerializer):
                   "timezone", "phone", "avatar", "groups")
         read_only_fields = ("id", "avatar")
 
+    def validate_is_superuser(self, value):
+        """Superuser is the key to the Django admin, and the admin is closed to
+        everyone else — so granting it has to stay a superuser's own act.
+
+        The viewset asks only for ``change_user``, which an office manager may
+        legitimately hold to fix names and emails. Without this, that right is
+        also the right to patch one's own row into full database access, in one
+        request, around every check the API makes.
+
+        Only a change counts: the form posts the flag on every save and the
+        switch is hidden from non-superusers, so it comes back unchanged."""
+        current = getattr(self.instance, "is_superuser", False)
+        actor = getattr(self.context.get("request"), "user", None)
+
+        if value != current and not getattr(actor, "is_superuser", False):
+            raise serializers.ValidationError(
+                _("Only a superuser can grant or revoke superuser status.")
+            )
+        return value
+
 
 class UserAdminCreateSerializer(UserAdminSerializer):
     """Admin User creation: the read/update fields plus a write-only, validated

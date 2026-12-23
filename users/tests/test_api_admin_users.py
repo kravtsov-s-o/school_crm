@@ -229,3 +229,123 @@ def test_set_password_rejects_a_non_staff_user(auth_client, user, make_user):
     assert auth_client(user).post(
         _set_password(target.pk), {"password": NEW_PASSWORD},
     ).status_code == 403
+
+
+# --- superuser is a superuser's own gift -------------------------------------
+
+
+@pytest.mark.django_db
+def test_change_user_cannot_promote_itself(auth_client, make_staff):
+    """The worst shape of the hole this closes: one PATCH on one's own row.
+    ``change_user`` is a right an office manager may hold to fix names and
+    emails, and the Django admin is open to superusers alone — so without the
+    guard that right is a single request away from the raw database."""
+    staff = make_staff("users.view_user", "users.change_user")
+
+    response = auth_client(staff).patch(
+        _detail(staff.pk), {"is_superuser": True}, format="json",
+    )
+    assert response.status_code == 400
+    assert "is_superuser" in response.data
+
+    staff.refresh_from_db()
+    assert staff.is_superuser is False
+
+
+@pytest.mark.django_db
+def test_change_user_cannot_promote_somebody_else(auth_client, make_staff, user):
+    staff = make_staff("users.view_user", "users.change_user")
+
+    response = auth_client(staff).patch(
+        _detail(user.pk), {"is_superuser": True}, format="json",
+    )
+    assert response.status_code == 400
+
+    user.refresh_from_db()
+    assert user.is_superuser is False
+
+
+@pytest.mark.django_db
+def test_add_user_cannot_mint_a_superuser(auth_client, make_staff):
+    """Creating one is the same escalation with an extra step: the account
+    would be theirs to sign in as."""
+    staff = make_staff("users.view_user", "users.add_user")
+
+    response = auth_client(staff).post(
+        LIST_URL, _payload(is_superuser=True), format="json",
+    )
+    assert response.status_code == 400
+    assert "is_superuser" in response.data
+    assert not User.objects.filter(email="fresh@mail.loc").exists()
+
+
+@pytest.mark.django_db
+def test_change_user_cannot_demote_a_superuser(auth_client, make_staff, make_user):
+    """Revoking is guarded too, and not for symmetry: the Django admin is the
+    only way back in once there is no superuser left, so being able to strip
+    the flag is being able to lock the school out of it."""
+    root = make_user(is_staff=True, is_superuser=True)
+    staff = make_staff("users.view_user", "users.change_user")
+
+    response = auth_client(staff).patch(
+        _detail(root.pk), {"is_superuser": False}, format="json",
+    )
+    assert response.status_code == 400
+
+    root.refresh_from_db()
+    assert root.is_superuser is True
+
+
+@pytest.mark.django_db
+def test_an_ordinary_save_still_goes_through(auth_client, make_staff, user):
+    """The form posts ``is_superuser`` on every save — the switch is hidden
+    from non-superusers, not removed from the payload. An unchanged value has
+    to pass, or the guard would block every edit of every user."""
+    staff = make_staff("users.view_user", "users.change_user")
+
+    response = auth_client(staff).patch(
+        _detail(user.pk), {"first_name": "Renamed", "is_superuser": False}, format="json",
+    )
+    assert response.status_code == 200
+
+    user.refresh_from_db()
+    assert user.first_name == "Renamed"
+
+
+@pytest.mark.django_db
+def test_a_superuser_can_grant_superuser(auth_client, make_staff, user):
+    root = make_staff(superuser=True)
+
+    response = auth_client(root).patch(
+        _detail(user.pk), {"is_superuser": True}, format="json",
+    )
+    assert response.status_code == 200
+
+    user.refresh_from_db()
+    assert user.is_superuser is True
+
+
+@pytest.mark.django_db
+def test_a_superuser_can_create_a_superuser(auth_client, make_staff):
+    root = make_staff(superuser=True)
+
+    response = auth_client(root).post(
+        LIST_URL, _payload(is_superuser=True), format="json",
+    )
+    assert response.status_code == 201
+    assert User.objects.get(email="fresh@mail.loc").is_superuser is True
+
+
+@pytest.mark.django_db
+def test_a_superuser_can_step_down(auth_client, make_staff):
+    """Not a hole: a superuser giving up their own flag is their decision, and
+    refusing it would be a guard the holder cannot get out of."""
+    root = make_staff(superuser=True)
+
+    response = auth_client(root).patch(
+        _detail(root.pk), {"is_superuser": False}, format="json",
+    )
+    assert response.status_code == 200
+
+    root.refresh_from_db()
+    assert root.is_superuser is False

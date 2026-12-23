@@ -41,6 +41,7 @@ class DjangoModelPermissionsWithView(permissions.DjangoModelPermissions):
         "HEAD": ["%(app_label)s.view_%(model_name)s"],
     }
 
+
 class CanChangeLesson(HasModelPermission):
     """Right to change a Lesson — used by the admin change-status action."""
 
