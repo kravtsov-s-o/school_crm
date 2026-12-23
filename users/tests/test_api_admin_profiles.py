@@ -1,4 +1,5 @@
 import pytest
+from django.contrib.auth.models import Group
 from django.urls import reverse
 
 from companies.models import Company
@@ -101,6 +102,138 @@ def test_updating_a_student_cannot_mint_a_superuser(auth_client, make_staff, stu
 
     student.user.refresh_from_db()
     assert student.user.is_superuser is False
+
+
+@pytest.mark.django_db
+def test_the_student_form_still_carries_the_admin_tab_fields(
+    auth_client, make_staff, student_payload,
+):
+    """The form sets rights while the person is created, so these fields have
+    to come back in the response — the dialog reads them into its defaults."""
+    staff = make_staff("users.view_studentprofile", "users.add_studentprofile")
+    response = auth_client(staff).post(STUDENTS_URL, student_payload, format="json")
+    assert response.status_code == 201
+
+    for field in ("is_staff", "is_superuser", "groups"):
+        assert field in response.data["user"]
+
+
+@pytest.mark.django_db
+def test_granting_staff_and_groups_needs_the_user_right(
+    auth_client, make_staff, student_payload,
+):
+    """``add_user`` is exactly the right this would need on the Users page, so
+    holding it loses nothing: the same account could be made there."""
+    group = Group.objects.create(name="Managers")
+    student_payload["user"] = _nested_user(is_staff=True, groups=[group.pk])
+
+    staff = make_staff(
+        "users.view_studentprofile", "users.add_studentprofile", "users.add_user",
+    )
+    response = auth_client(staff).post(STUDENTS_URL, student_payload, format="json")
+    assert response.status_code == 201
+
+    created = User.objects.get(email="fresh@mail.loc")
+    assert created.is_staff is True
+    assert list(created.groups.all()) == [group]
+
+
+@pytest.mark.django_db
+def test_granting_staff_without_the_user_right_is_refused(
+    auth_client, make_staff, student_payload,
+):
+    student_payload["user"] = _nested_user(is_staff=True)
+
+    staff = make_staff("users.view_studentprofile", "users.add_studentprofile")
+    response = auth_client(staff).post(STUDENTS_URL, student_payload, format="json")
+    assert response.status_code == 400
+    assert "is_staff" in response.data["user"]
+    assert not User.objects.filter(email="fresh@mail.loc").exists()
+
+
+@pytest.mark.django_db
+def test_granting_superuser_needs_a_superuser_even_with_add_user(
+    auth_client, make_staff, student_payload,
+):
+    student_payload["user"] = _nested_user(is_superuser=True)
+
+    staff = make_staff(
+        "users.view_studentprofile", "users.add_studentprofile", "users.add_user",
+    )
+    response = auth_client(staff).post(STUDENTS_URL, student_payload, format="json")
+    assert response.status_code == 400
+    assert "is_superuser" in response.data["user"]
+
+
+@pytest.mark.django_db
+def test_a_superuser_can_grant_superuser_while_creating(
+    auth_client, make_staff, student_payload,
+):
+    student_payload["user"] = _nested_user(is_superuser=True, is_staff=True)
+
+    response = auth_client(make_staff(superuser=True)).post(
+        STUDENTS_URL, student_payload, format="json",
+    )
+    assert response.status_code == 201
+    assert User.objects.get(email="fresh@mail.loc").is_superuser is True
+
+
+@pytest.mark.django_db
+def test_an_ordinary_save_is_not_blocked_by_the_guard(
+    auth_client, make_staff, student_payload,
+):
+    """The dialog submits is_staff, is_superuser and groups on every save,
+    including saves that never opened the Admin tab. Only a field whose value
+    actually changes may be refused, or enrolling a student would need the
+    right to administer users."""
+    student_payload["user"] = _nested_user(is_staff=False, is_superuser=False, groups=[])
+
+    staff = make_staff("users.view_studentprofile", "users.add_studentprofile")
+    response = auth_client(staff).post(STUDENTS_URL, student_payload, format="json")
+    assert response.status_code == 201
+
+
+@pytest.mark.django_db
+def test_raising_the_staff_flag_on_update_needs_the_change_right(
+    auth_client, make_staff, student,
+):
+    url = reverse("student-detail", args=[student.pk])
+    payload = {"user": {"is_staff": True}}
+
+    blocked = make_staff("users.view_studentprofile", "users.change_studentprofile")
+    assert auth_client(blocked).patch(url, payload, format="json").status_code == 400
+
+    student.user.refresh_from_db()
+    assert student.user.is_staff is False
+
+
+@pytest.mark.django_db
+def test_raising_the_staff_flag_on_update_works_with_the_change_right(
+    auth_client, make_staff, student,
+):
+    allowed = make_staff(
+        "users.view_studentprofile", "users.change_studentprofile", "users.change_user",
+    )
+    url = reverse("student-detail", args=[student.pk])
+
+    response = auth_client(allowed).patch(url, {"user": {"is_staff": True}}, format="json")
+    assert response.status_code == 200
+
+    student.user.refresh_from_db()
+    assert student.user.is_staff is True
+
+
+@pytest.mark.django_db
+def test_changing_groups_on_update_needs_the_change_right(auth_client, make_staff, student):
+    group = Group.objects.create(name="Managers")
+    url = reverse("student-detail", args=[student.pk])
+
+    blocked = make_staff("users.view_studentprofile", "users.change_studentprofile")
+    response = auth_client(blocked).patch(url, {"user": {"groups": [group.pk]}}, format="json")
+    assert response.status_code == 400
+    assert "groups" in response.data["user"]
+
+    assert list(student.user.groups.all()) == []
 
 
 @pytest.mark.django_db

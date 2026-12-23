@@ -1,5 +1,6 @@
 from django.contrib.auth.models import Group
 from django.db import transaction
+from django.utils.translation import gettext_lazy as _
 from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
@@ -63,34 +64,69 @@ class UserAdminCreateSerializer(UserAdminSerializer):
         return user
 
 
-# Staff status, superuser status and group membership belong to the Users
-# page. The student/teacher forms check only ``*_studentprofile`` /
-# ``*_teacherprofile`` rights, so leaving these writable there would make
-# the right to enrol a person the right to hand out administration.
-# ``is_student`` / ``is_teacher`` stay: each form shows and sets its own flag.
-NESTED_USER_EXCLUDED = ("is_staff", "is_superuser", "groups")
+class NestedUserPrivilegeGuard:
+    """Guard for the ``user`` block nested in the student/teacher admin form.
+
+    Those forms deliberately carry the Admin tab — staff status, superuser
+    status and groups are meant to be set while the person is created, not
+    afterwards from the Users page. But their viewsets only check the
+    ``*_studentprofile`` / ``*_teacherprofile`` rights, so without this the
+    right to enrol a student would be the right to hand out administration.
+
+    The rule is simply that a nested write needs the same right it would need
+    on the Users endpoint: ``add_user`` while creating, ``change_user`` while
+    editing, and superuser for superuser. Whoever holds that right could have
+    done the same thing directly on ``/admin/users/``, so nothing is lost —
+    the shortcut just stops being a way around the check.
+
+    Only a field whose value actually changes counts: the form submits
+    ``is_staff: false`` on every save, including saves that never opened the
+    Admin tab."""
+
+    privileged_fields = ("is_staff", "is_superuser", "groups")
+
+    def _changed_privileged_fields(self, attrs):
+        changed = []
+        for field in self.privileged_fields:
+            if field not in attrs:
+                continue
+            if field == "groups":
+                current = set(self.instance.groups.all()) if self.instance else set()
+                if set(attrs[field]) != current:
+                    changed.append(field)
+            elif attrs[field] != getattr(self.instance, field, False):
+                changed.append(field)
+        return changed
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+
+        changed = self._changed_privileged_fields(attrs)
+        if not changed:
+            return attrs
+
+        actor = getattr(self.context.get("request"), "user", None)
+
+        if "is_superuser" in changed and not getattr(actor, "is_superuser", False):
+            raise serializers.ValidationError(
+                {"is_superuser": _("Only a superuser can grant superuser status.")}
+            )
+
+        required = "users.add_user" if self.instance is None else "users.change_user"
+        if not (actor and actor.has_perm(required)):
+            raise serializers.ValidationError(
+                {field: _("You are not allowed to change this field.") for field in changed}
+            )
+
+        return attrs
 
 
-def _without_privileged(fields):
-    return tuple(field for field in fields if field not in NESTED_USER_EXCLUDED)
-
-
-class NestedUserAdminSerializer(UserAdminSerializer):
+class NestedUserAdminSerializer(NestedUserPrivilegeGuard, UserAdminSerializer):
     """The ``user`` block inside the student/teacher admin form, on update."""
 
-    groups = None
 
-    class Meta(UserAdminSerializer.Meta):
-        fields = _without_privileged(UserAdminSerializer.Meta.fields)
-
-
-class NestedUserAdminCreateSerializer(UserAdminCreateSerializer):
+class NestedUserAdminCreateSerializer(NestedUserPrivilegeGuard, UserAdminCreateSerializer):
     """The ``user`` block inside the student/teacher admin form, on create."""
-
-    groups = None
-
-    class Meta(UserAdminCreateSerializer.Meta):
-        fields = _without_privileged(UserAdminCreateSerializer.Meta.fields)
 
 
 class UserAdminSetPasswordSerializer(serializers.Serializer):
