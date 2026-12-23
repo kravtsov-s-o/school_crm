@@ -1,7 +1,9 @@
 from decimal import Decimal
+from itertools import count
 
 import pytest
 from django.conf import settings
+from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -218,6 +220,46 @@ def auth_client(api_client):
         return api_client
 
     return _login
+
+
+@pytest.fixture
+def make_user(db):
+    """Factory for extra users.
+
+    The named fixtures give one user per role, which is enough for domain
+    tests; a scoping test needs a second of the same role to be locked out."""
+    counter = count(1)
+
+    def _make(**fields):
+        fields.setdefault("username", f"extra{next(counter)}")
+        fields.setdefault("email", f"{fields['username']}@mail.loc")
+        return User.objects.create_user(**fields)
+
+    return _make
+
+
+@pytest.fixture
+def make_staff(make_user):
+    """Factory for a staff user holding exactly the named model permissions,
+    e.g. ``make_staff("users.view_user", "users.add_user")``.
+
+    Admin endpoints sit behind ``DjangoModelPermissionsWithView``, so most of
+    what an admin test asserts is which rights are enough and which are not.
+    Granting the rights directly instead of through a group keeps the test
+    about the endpoint; groups are the admin UI's way of handing them out."""
+
+    def _make(*perms, superuser=False):
+        user = make_user(is_staff=True, is_superuser=superuser)
+        if perms:
+            codenames = [perm.split(".", 1) for perm in perms]
+            granted = [
+                Permission.objects.get(content_type__app_label=app, codename=codename)
+                for app, codename in codenames
+            ]
+            user.user_permissions.set(granted)
+        return user
+
+    return _make
 
 
 @pytest.fixture(autouse=True)
