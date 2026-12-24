@@ -1,6 +1,8 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 
 from companies.models import Company
 from finance.models import Transaction, TransactionCode
@@ -109,3 +111,40 @@ def test_lesson_price_sums_all_charges(lesson, student, personal_plan, currency_
 
     lesson.refresh_from_db()
     assert lesson.lesson_price == Decimal(400)
+
+
+# --- money is dated by the lesson, not by the bookkeeping ------------------------------
+
+
+@pytest.mark.django_db
+def test_a_backdated_lesson_dates_its_money_by_the_lesson(lesson, student, teacher):
+    """A lesson entered a week late still belongs to the day it was taught, so the
+    ledger answers the same period question as the lesson list."""
+    taught_on = timezone.localdate() - timedelta(days=7)
+    lesson.start_at -= timedelta(days=7)
+    lesson.save(update_fields=["start_at"])
+
+    LessonChangeStatus(lesson, Lesson.Status.CONDUCTED).apply()
+
+    rows = Transaction.objects.filter(lesson=lesson)
+    assert rows.count() == 2
+    assert {row.date for row in rows} == {taught_on}
+    # the moment of the write is not lost, it just lives in its own column
+    assert {timezone.localdate(row.created_at) for row in rows} == {timezone.localdate()}
+
+
+@pytest.mark.django_db
+def test_a_reverted_backdated_lesson_nets_to_zero_on_its_own_date(lesson):
+    """The refund carries the lesson's date too, so taking a lesson back does not
+    leave a stray amount in a period that was already reported."""
+    taught_on = timezone.localdate() - timedelta(days=7)
+    lesson.start_at -= timedelta(days=7)
+    lesson.save(update_fields=["start_at"])
+
+    LessonChangeStatus(lesson, Lesson.Status.CONDUCTED).apply()
+    LessonChangeStatus(lesson, Lesson.Status.PLANNED).apply()
+
+    rows = Transaction.objects.filter(lesson=lesson)
+    assert rows.count() == 4
+    assert {row.date for row in rows} == {taught_on}
+    assert sum(row.amount for row in rows) == 0

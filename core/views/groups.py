@@ -30,6 +30,6 @@ class GroupViewSet(viewsets.ModelViewSet):
     it needs the ``auth.*_group`` rights of its own and must not be open to every
     staff member."""
 
-    queryset = Group.objects.prefetch_related('permissions')
+    queryset = Group.objects.prefetch_related('permissions').order_by("name")
     serializer_class = GroupSerializer
     permission_classes = [IsAdminUser, DjangoModelPermissionsWithView]
