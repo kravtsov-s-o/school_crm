@@ -1,6 +1,7 @@
 import pytest
 from django.urls import reverse
 
+from companies.models import Company
 from school_settings.models import TeacherGrade
 
 STUDENT_PROFILE_URL = "/api/v1/cabinet/student/"
@@ -68,6 +69,32 @@ def test_student_profile_is_read_only(auth_client, student_a):
         {"meeting_url": "https://meet.example/hijack"},
     )
     assert response.status_code == 405
+
+
+@pytest.mark.django_db
+def test_student_profile_tells_how_much_the_company_covers(auth_client, student_a, currency_uah):
+    """The cabinet shows the coverage next to the balance, so the percent has to
+    travel with the company. ``CompanyBriefSerializer`` deliberately leaves it
+    out -- that one serves the admin, where a company is only a reference."""
+    student_a.company = Company.objects.create(
+        name="ACME", currency=currency_uah, coverage_percent=70,
+    )
+    student_a.save()
+
+    response = auth_client(student_a.user).get(STUDENT_PROFILE_URL)
+
+    assert response.status_code == 200
+    assert response.data["company"] == {
+        "id": student_a.company_id, "name": "ACME", "coverage_percent": 70,
+    }
+
+
+@pytest.mark.django_db
+def test_a_student_outside_a_company_has_none(auth_client, student_a):
+    """Nothing to render the coverage block from, and that is the common case."""
+    response = auth_client(student_a.user).get(STUDENT_PROFILE_URL)
+
+    assert response.data["company"] is None
 
 
 # --- own teacher profile ------------------------------------------------------

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from companies.serializers.common import CompanyBriefSerializer
+from companies.serializers.common import CompanyCoverageSerializer
 from core.serializers.helpers import BalanceSerializerMixin
 from pricing.serializers.common import PersonalPlanBriefSerializer
 from school_settings.serializers.common import CurrencyBriefSerializer, LanguageBriefSerializer
@@ -13,7 +13,7 @@ class StudentCabinetSerializer(BalanceSerializerMixin, serializers.ModelSerializ
 
     teacher = TeacherBriefSerializer(many=True, read_only=True)
     currency = CurrencyBriefSerializer(read_only=True)
-    company = CompanyBriefSerializer(read_only=True)
+    company = CompanyCoverageSerializer(read_only=True)
     languages = LanguageBriefSerializer(many=True, read_only=True)
     personal_plans = PersonalPlanBriefSerializer(many=True, read_only=True)
 
