@@ -5,6 +5,7 @@ from companies.models import Company
 from core.serializers.helpers import BriefRelatedField
 from pricing.models import PersonalPlan
 from pricing.serializers.common import PersonalPlanBriefSerializer
+from pricing.validators import validate_attached_plans
 from school_settings.models import Currency
 from school_settings.serializers.common import CurrencyBriefSerializer
 
@@ -33,10 +34,10 @@ class CompanyAdminSerializer(serializers.ModelSerializer):
         else:
             plans = []
 
-        if currency is not None and any(p.currency_id != currency.id for p in plans):
-            raise serializers.ValidationError(
-                {"personal_plans": _("All plans must match the company currency.")}
-            )
+        errors = validate_attached_plans(plans, currency, owner="company")
+
+        if errors:
+            raise serializers.ValidationError({"personal_plans": errors})
 
         if (currency is not None and self.instance is not None
                 and self.instance.students.exclude(currency=currency).exists()):

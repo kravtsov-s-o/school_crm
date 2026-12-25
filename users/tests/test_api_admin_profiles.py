@@ -3,6 +3,7 @@ from django.contrib.auth.models import Group
 from django.urls import reverse
 
 from companies.models import Company
+from pricing.models import PersonalPlan
 from users.models import StudentProfile, TeacherProfile, User
 
 STUDENTS_URL = reverse("student-list")
@@ -261,6 +262,69 @@ def test_creating_a_student_rejects_a_plan_in_another_currency(
     response = auth_client(staff).post(STUDENTS_URL, student_payload, format="json")
     assert response.status_code == 400
     assert "personal_plans" in response.data
+
+
+@pytest.fixture
+def twin_plan(currency_uah, language_en, lesson_type_personal):
+    """A second plan under the same key as ``personal_plan``: legal to create,
+    illegal to attach to the same owner."""
+    return PersonalPlan.objects.create(
+        name="Personal UAH, negotiated", currency=currency_uah,
+        language=language_en, lesson_type=lesson_type_personal,
+    )
+
+
+@pytest.fixture
+def group_plan(currency_uah, language_en, lesson_type_group):
+    return PersonalPlan.objects.create(
+        name="Group UAH", currency=currency_uah,
+        language=language_en, lesson_type=lesson_type_group,
+    )
+
+
+@pytest.mark.django_db
+def test_creating_a_student_rejects_two_plans_under_one_key(
+    auth_client, make_staff, student_payload, personal_plan, twin_plan,
+):
+    """``SeatPriceResolver`` takes ``.first()`` among the student's plans, so a
+    second plan under the same key would price the lesson by the plan's name."""
+    student_payload["personal_plans"] = [personal_plan.pk, twin_plan.pk]
+
+    staff = make_staff("users.view_studentprofile", "users.add_studentprofile")
+    response = auth_client(staff).post(STUDENTS_URL, student_payload, format="json")
+    assert response.status_code == 400
+    assert "personal_plans" in response.data
+    assert not User.objects.filter(email="fresh@mail.loc").exists()
+
+
+@pytest.mark.django_db
+def test_creating_a_student_accepts_a_plan_per_lesson_type(
+    auth_client, make_staff, student_payload, personal_plan, group_plan,
+):
+    """One plan per lesson type is what the M2M is for."""
+    student_payload["personal_plans"] = [personal_plan.pk, group_plan.pk]
+
+    staff = make_staff("users.view_studentprofile", "users.add_studentprofile")
+    response = auth_client(staff).post(STUDENTS_URL, student_payload, format="json")
+    assert response.status_code == 201
+    assert StudentProfile.objects.get(pk=response.data["id"]).personal_plans.count() == 2
+
+
+@pytest.mark.django_db
+def test_a_second_plan_for_a_key_cannot_be_attached_later(
+    auth_client, make_staff, student, personal_plan, twin_plan,
+):
+    """The realistic way in: the student already has a negotiated tariff and
+    someone attaches another one on top of it."""
+    student.personal_plans.add(personal_plan)
+
+    staff = make_staff("users.view_studentprofile", "users.change_studentprofile")
+    url = reverse("student-detail", args=[student.pk])
+    response = auth_client(staff).patch(
+        url, {"personal_plans": [personal_plan.pk, twin_plan.pk]}, format="json",
+    )
+    assert response.status_code == 400
+    assert list(student.personal_plans.all()) == [personal_plan]
 
 
 @pytest.mark.django_db

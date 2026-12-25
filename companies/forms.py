@@ -1,7 +1,7 @@
 from django import forms
-from django.utils.translation import gettext_lazy as _
 
 from companies.models import Company
+from pricing.validators import validate_attached_plans
 
 
 class CompanyAdminForm(forms.ModelForm):
@@ -11,15 +11,11 @@ class CompanyAdminForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        currency = cleaned.get("currency")
-        plans = cleaned.get("personal_plans")
+        errors = validate_attached_plans(
+            cleaned.get("personal_plans") or [], cleaned.get("currency"), owner="company"
+        )
 
-        if currency and plans:
-            wrong = [p for p in plans if p.currency_id != currency.id]
-
-            if wrong:
-                raise forms.ValidationError({
-                    "personal_plans": _("All plans must match the company currency.")
-                })
+        if errors:
+            raise forms.ValidationError({"personal_plans": errors})
 
         return cleaned
