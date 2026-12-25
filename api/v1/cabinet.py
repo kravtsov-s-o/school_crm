@@ -7,6 +7,7 @@ from finance.views.cabinet.transaction import (
 )
 from lessons.views.cabinet.student_lesson import StudentLessonCabinetViewSet
 from lessons.views.cabinet.teacher_lesson import TeacherLessonCabinetViewSet
+from lessons.views.cabinet.teacher_report import TeacherReportCabinetView
 from school_settings.views.cabinet.duration import DurationCabinetViewSet
 from users.views.cabinet.account import AccountCabinetView
 from users.views.cabinet.avatar import AvatarCabinetView
@@ -41,5 +42,7 @@ urlpatterns = [
     path("change-password/", ChangePasswordView.as_view(), name="change_password"),
     path("change-email/", ChangeEmailView.as_view(), name="change-email",),
     path("change-email/confirm/", ChangeEmailConfirmView.as_view(), name="change-email-confirm",),
+
+    path("teacher-report/", TeacherReportCabinetView.as_view(), name="teacher-report"),
     *router.urls,
 ]
