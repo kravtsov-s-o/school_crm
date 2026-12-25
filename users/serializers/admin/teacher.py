@@ -46,7 +46,7 @@ class TeacherAdminBaseSerializer(serializers.ModelSerializer):
     class Meta:
         model = TeacherProfile
         fields = ("id", "user", "languages", "lesson_types", "grade", "currency",
-                  "experience_since", "about_me", "balance", "is_active")
+                  "experience_since", "about_me", "balance", "account", "is_active")
         read_only_fields = ("id",)
 
 

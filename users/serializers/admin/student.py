@@ -49,7 +49,7 @@ class StudentAdminBaseSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudentProfile
         fields = ("id", "user", "teacher", "languages", "company", "personal_plans",
-                  "balance", "currency", "meeting_url", "is_active")
+                  "balance", "currency", "meeting_url", "account", "is_active")
         read_only_fields = ("id",)
 
     def validate(self, attrs):

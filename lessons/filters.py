@@ -12,7 +12,9 @@ class LessonFilter(django_filters.FilterSet):
     date_from = django_filters.DateFilter(field_name="start_at", lookup_expr="date__gte")
     date_to = django_filters.DateFilter(field_name="start_at", lookup_expr="date__lte")
     students = NumberInFilter(field_name="students__id", lookup_expr="in")
+    company = django_filters.NumberFilter(field_name="students__company")
 
     class Meta:
         model = Lesson
-        fields = ("status", "teacher", "language", "lesson_type", "date", "date_from", "date_to")
+        fields = ("status", "teacher", "language", "lesson_type",
+                  "date", "date_from", "date_to", "company")

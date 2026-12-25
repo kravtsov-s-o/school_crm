@@ -21,7 +21,7 @@ class CompanyAdminSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Company
-        fields = ("id", "name", "balance", "currency",
+        fields = ("id", "name", "balance", "currency", "account",
                   "personal_plans", "coverage_percent", "is_active")
 
     def validate(self, attrs):

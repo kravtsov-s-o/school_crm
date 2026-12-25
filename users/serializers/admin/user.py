@@ -15,10 +15,13 @@ from users.serializers.common import validate_password_strength
 class UserAdminListSerializer(serializers.ModelSerializer):
     """Admin List view of a ``User``: account fields and role flags."""
 
+    full_name = serializers.CharField(source="get_full_name", read_only=True)
+
     class Meta:
         model = User
-        fields = ("id", "avatar", "username", "first_name", "last_name", "email",
-                  "is_teacher", "is_student", "is_active", "is_staff", "is_superuser")
+        fields = ("id", "avatar", "username", "first_name", "last_name", "full_name",
+                  "email", "is_teacher", "is_student", "is_active", "is_staff",
+                  "is_superuser")
 
 
 class UserAdminSerializer(UserAdminListSerializer):
@@ -31,11 +34,16 @@ class UserAdminSerializer(UserAdminListSerializer):
     timezone = TimeZoneSerializerField()
     groups = BriefRelatedField(GroupBriefSerializer, many=True,
                                queryset=Group.objects.all())
+    teacher_profile_id = serializers.IntegerField(source="teacherprofile.id",
+                                                  read_only=True, default=None)
+    student_profile_id = serializers.IntegerField(source="studentprofile.id",
+                                                  read_only=True, default=None)
 
     class Meta(UserAdminListSerializer.Meta):
         model = User
         fields = (*UserAdminListSerializer.Meta.fields,
-                  "timezone", "phone", "avatar", "groups")
+                  "timezone", "phone", "avatar", "groups",
+                  "teacher_profile_id", "student_profile_id")
         read_only_fields = ("id", "avatar")
 
     def validate_is_superuser(self, value):
