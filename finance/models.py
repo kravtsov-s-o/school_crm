@@ -20,30 +20,40 @@ class Account(TimeStampMixin):
     def balance(self):
         return self.transactions.aggregate(s=Sum("amount"))["s"] or 0
 
+    OWNERS = (
+        ("student", "Student", "student_profile"),
+        ("teacher", "Teacher", "teacher_profile"),
+        ("company", "Company", "company"),
+    )
+
     @property
-    def owner(self):
-        for name, label in (
-                ("student_profile", "Student"),
-                ("teacher_profile", "Teacher"),
-                ("company", "Company"),
-        ):
+    def owner_ref(self):
+        """``(kind, label, instance)`` of whoever this account belongs to.
+
+        Three nullable one-to-ones and no column saying which of them is filled,
+        so the only way to find the owner is to ask each in turn. Everything that
+        needs them — the label, the currency, the profile an admin follows from a
+        row — asks here, so the order of the tiers is written down once.
+        """
+        for kind, label, name in self.OWNERS:
             try:
-                return f"{label}: {getattr(self, name)}"
+                return kind, label, getattr(self, name)
             except ObjectDoesNotExist:  # noqa: S112
                 continue
-        return f"Account #{self.pk}"
+        return None, None, None
+
+    @property
+    def owner(self):
+        _kind, label, instance = self.owner_ref
+        return f"{label}: {instance}" if instance is not None else f"Account #{self.pk}"
 
     @property
     def currency(self):
         """The account's currency, taken from its owner — an account has no
         currency column of its own. ``None`` while the owner's profile is still
         incomplete (currency is nullable on both profiles)."""
-        for name in ("student_profile", "teacher_profile", "company"):
-            try:
-                return getattr(self, name).currency
-            except ObjectDoesNotExist:  # noqa: S112
-                continue
-        return None
+        _kind, _label, instance = self.owner_ref
+        return instance.currency if instance is not None else None
 
     class Meta:
         verbose_name = _("Account")
