@@ -47,6 +47,14 @@ def other_student(make_user, currency_uah):
 
 
 @pytest.fixture
+def third_student(make_user, currency_uah):
+    profile = make_user(is_student=True).studentprofile
+    profile.currency = currency_uah
+    profile.save()
+    return profile
+
+
+@pytest.fixture
 def other_teacher(make_user, currency_uah, grade):
     profile = make_user(is_teacher=True).teacherprofile
     profile.currency = currency_uah
@@ -212,20 +220,40 @@ def test_lesson_types_do_not_blend(auth_client, teacher, student, make_lesson,
 
 
 @pytest.mark.django_db
-def test_a_group_lesson_is_one_lesson_and_a_row_per_student(auth_client, teacher, student,
-                                                            other_student, make_lesson,
-                                                            lesson_type_group):
-    """The point of the footer: the teacher gave one lesson, and that is what they
-    check against their own notes — not the three seats in it."""
+def test_a_group_lesson_is_one_row_for_its_line_up(auth_client, teacher, student,
+                                                   other_student, make_lesson,
+                                                   lesson_type_group):
+    """A row is who sat in the lesson, not one of them. Spread over a row per
+    student the column would add up to two under a footer saying one, and the
+    table would be arguing with itself."""
     make_lesson(student, other_student, lesson_type=lesson_type_group)
 
     response = auth_client(teacher.user).get(URL)
     group = _group(response)
 
-    assert len(group["rows"]) == 2
-    assert [row["counts"] for row in group["rows"]] == [{"60": 1}, {"60": 1}]
+    assert len(group["rows"]) == 1
+    assert ({row["id"] for row in group["rows"][0]["students"]}
+            == {student.pk, other_student.pk})
+    assert group["rows"][0]["counts"] == {"60": 1}
     assert group["lessons"] == {"60": 1}
     assert group["lessons_total"] == 1
+
+
+@pytest.mark.django_db
+def test_a_different_line_up_is_a_different_row(auth_client, teacher, student,
+                                                other_student, third_student,
+                                                make_lesson, lesson_type_group):
+    """Two people one week and three the next are two line-ups, and the table
+    keeps them apart — otherwise a changed group would hide inside one row."""
+    make_lesson(student, other_student, lesson_type=lesson_type_group)
+    make_lesson(student, other_student, lesson_type=lesson_type_group)
+    make_lesson(student, other_student, third_student, lesson_type=lesson_type_group)
+
+    response = auth_client(teacher.user).get(URL)
+    group = _group(response)
+
+    assert sorted(row["counts"]["60"] for row in group["rows"]) == [1, 2]
+    assert group["lessons_total"] == 3
 
 
 @pytest.mark.django_db
@@ -236,8 +264,8 @@ def test_a_student_with_nothing_in_the_period_is_not_listed(auth_client, teacher
     response = auth_client(teacher.user).get(URL)
     rows = _group(response)["rows"]
 
-    assert [row["student"]["id"] for row in rows] == [student.pk]
-    assert other_student.pk not in [row["student"]["id"] for row in rows]
+    assert [[seat["id"] for seat in row["students"]] for row in rows] == [[student.pk]]
+    assert other_student.pk not in [seat["id"] for row in rows for seat in row["students"]]
 
 
 @pytest.mark.django_db
@@ -277,8 +305,8 @@ def test_the_student_is_named_the_same_way_as_everywhere_else(auth_client, teach
 
     response = auth_client(teacher.user).get(URL)
 
-    assert _group(response)["rows"][0]["student"] == {"id": student.pk,
-                                                      "full_name": "Ivan Petrov"}
+    assert _group(response)["rows"][0]["students"] == [{"id": student.pk,
+                                                        "full_name": "Ivan Petrov"}]
 
 
 # --- the money -------------------------------------------------------------------------

@@ -6,16 +6,14 @@ from rest_framework.views import APIView
 
 from core.permissions import IsTeacherUser
 from lessons.reports import TeacherPeriodReport
-from lessons.serializers.cabinet.teacher_report import (
-    TeacherReportParamsSerializer,
-    TeacherReportSerializer,
-)
+from lessons.serializers.cabinet.teacher_report import TeacherReportSerializer
+from lessons.serializers.common import ReportParamsSerializer
 from users.models import TeacherProfile
 
 
 @extend_schema(
     tags=["Cabinet: Teacher Report"],
-    parameters=[TeacherReportParamsSerializer],
+    parameters=[ReportParamsSerializer],
     responses=TeacherReportSerializer,
 )
 class TeacherReportCabinetView(APIView):
@@ -29,7 +27,7 @@ class TeacherReportCabinetView(APIView):
     permission_classes = [IsAuthenticated, IsTeacherUser]
 
     def get(self, request):
-        params = TeacherReportParamsSerializer(data=request.query_params)
+        params = ReportParamsSerializer(data=request.query_params)
         params.is_valid(raise_exception=True)
 
         profile = (TeacherProfile.objects
