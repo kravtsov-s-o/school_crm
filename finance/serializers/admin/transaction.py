@@ -4,6 +4,7 @@ from rest_framework import serializers
 from core.serializers.helpers import BriefRelatedField
 from finance.models import Account, Transaction, TransactionCode
 from finance.serializers.common import AccountBriefSerializer
+from lessons.serializers.common import LessonBriefSerializer
 from school_settings.models import Currency
 from school_settings.serializers.common import CurrencyBriefSerializer
 
@@ -18,7 +19,7 @@ class TransactionAdminSerializer(serializers.ModelSerializer):
     account = BriefRelatedField(AccountBriefSerializer, queryset=Account.objects.all())
     currency = BriefRelatedField(CurrencyBriefSerializer, queryset=Currency.objects.all())
     type = serializers.ChoiceField(choices=[(c.value, c.label) for c in MANUAL_TYPES])
-    lesson = serializers.StringRelatedField(read_only=True)
+    lesson = LessonBriefSerializer(read_only=True)
 
     def validate(self, attrs):
         """The account's currency is fixed by its owner, so a manual entry in

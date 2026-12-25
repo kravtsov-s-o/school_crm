@@ -6,6 +6,16 @@ from lessons.models import Lesson
 from lessons.services import STATUS_TRANSITIONS
 
 
+class LessonBriefSerializer(serializers.ModelSerializer):
+    """Compact read-only reference to a lesson — id + topic, for embedding
+    as a reference in other resources (transactions)."""
+
+    class Meta:
+        model = Lesson
+        fields = ("id", "topic")
+        read_only_fields = fields
+
+
 class BaseLessonSerializer(serializers.ModelSerializer):
     """Base lesson serializer with the shared ``validate()`` — single group
     currency + participant count vs lesson type. Reused by the admin and
