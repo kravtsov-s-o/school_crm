@@ -206,6 +206,19 @@ def test_rows_are_ordered_by_duration(learner, group_price):
     assert [row.duration.minutes for row in rows] == [45, 60]
 
 
+@pytest.mark.django_db
+def test_lesson_types_stay_ordered_across_tiers(learner, group_price, personal_plan):
+    """The tiers are merged lowest first, so without an explicit sort the types
+    would come back in tier order -- the school's group grid ahead of the
+    personal plan -- and the tabs would reshuffle the moment a plan is attached."""
+    learner.personal_plans.add(personal_plan)
+
+    types = _types(StudentPriceBoard(learner).build())
+
+    assert [item["lesson_type"].name for item in types] == ["Personal", "Small Group"]
+    assert [item["source"] for item in types] == [PriceSource.PERSONAL, PriceSource.SCHOOL]
+
+
 # --- the promise the docstring makes -----------------------------------------------------
 
 @pytest.mark.django_db

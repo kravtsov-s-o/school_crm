@@ -125,39 +125,41 @@ class SeatPriceResolver(SchoolPriceResolver):
         return ResolvedPrice(row.amount, self.currency, PriceSource.PERSONAL) if row else None
 
 
-class StudentPriceBoard:
-    """Every price a student can be charged, grouped for their cabinet.
+class BasePriceBoard:
+    """Every price one cabinet can show, grouped the way its tabs need it.
 
-    ``SeatPriceResolver`` answers "what does this one lesson cost"; this answers
-    "what can this student be charged at all". Both walk the same tiers in the
-    same order -- company tariff, personal plan, school grid -- so the two must
-    agree, and a test pins that: a showcase that drifts from the charge is worse
-    than no showcase.
+    A resolver answers "what does this one lesson cost"; a board answers "what
+    can be charged or paid at all". Both walk the same tiers in the same order,
+    so the two must agree, and a test pins that: a showcase that drifts from
+    the charge is worse than no showcase.
 
-    What differs is the direction of the lookup. The resolver is handed a
+    What differs is the direction of the lookup. A resolver is handed a
     language, a lesson type and a duration and finds one amount. Here nothing is
-    given but the student: the currency and the languages come from the profile,
-    and the lesson types are stored nowhere at all -- they are whatever the
-    tariffs happen to price. So the board is built out of the plans themselves,
-    three queries for three tiers, rather than by resolving every cell.
+    given but the profile: the currency and the languages come from it, and the
+    lesson types are stored nowhere at all -- they are whatever the tariffs
+    happen to price. So a board is built out of the plans themselves, one query
+    per tier, rather than by resolving every cell.
 
     Resolution is per plan: the winning plan for a (language, lesson type) pair
-    shows its whole grid. A plan with no rows at all is skipped and the next tier
-    takes over, because that is what the resolver does with it anyway -- it finds
-    no row and falls through. Within a tier, a key served by several plans takes
-    the first by name, matching the resolver's ``.first()``.
+    shows its whole grid. A plan with no rows at all is skipped and the next
+    tier takes over, because that is what a resolver does with it anyway -- it
+    finds no row and falls through. Within a tier, a key served by several plans
+    takes the first by name, matching the resolver's ``.first()``.
 
-    A student with no currency gets an empty board instead of an error. That is a
-    profile left half-filled after a cabinet was switched on, and the cabinet
+    A profile with no currency gets an empty board instead of an error. That is
+    a profile left half-filled after a cabinet was switched on, and the cabinet
     showing nothing is a better symptom than a 500.
     """
 
-    def __init__(self, student):
-        self.student = student
+    model = None
+    source = None
+
+    def __init__(self, profile):
+        self.profile = profile
 
     def build(self):
-        board = {"currency": self.student.currency, "languages": []}
-        if not self.student.currency_id:
+        board = {"currency": self.profile.currency, "languages": []}
+        if not self.profile.currency_id:
             return board
 
         grouped = {}
@@ -173,24 +175,17 @@ class StudentPriceBoard:
         return board
 
     def get_winning_plans(self):
-        """The plan that wins each (language, lesson type) key, by tier priority.
-        Written lowest tier first so the higher ones overwrite it."""
-        plans = self.get_plans(SchoolPrice.objects, PriceSource.SCHOOL)
-        plans.update(self.get_plans(self.student.personal_plans, PriceSource.PERSONAL))
-        if self.student.company_id:
-            plans.update(self.get_plans(self.student.company.personal_plans, PriceSource.COMPANY))
-        return plans
+        """The plan that wins each (language, lesson type) key. A single tier
+        here; a board with more of them overrides this and writes the lowest
+        tier first, so the higher ones overwrite it."""
+        return self.get_plans(self.model.objects, self.source)
 
     def get_plans(self, manager, source):
-        """One tier's active plans for this student's currency and languages,
-        keyed by (language, lesson type). Rows are materialised here: an empty
-        plan is dropped so the tier below it can win the key."""
+        """One tier's plans for this profile's key, keyed by (language, lesson
+        type). Rows are materialised here: an empty plan is dropped so the tier
+        below it can win the key."""
         plans = (
-            manager.filter(
-                currency=self.student.currency,
-                language__in=self.student.languages.all(),
-                is_active=True,
-            )
+            manager.filter(**self.get_plan_filter())
             .select_related("language", "lesson_type")
             .prefetch_related("rows__duration")
         )
@@ -202,6 +197,16 @@ class StudentPriceBoard:
                 found.setdefault((plan.language_id, plan.lesson_type_id), (plan, source, rows))
         return found
 
+    def get_plan_filter(self):
+        """The same key as ``BasePriceResolver.get_plan_filter``, as far as a
+        board knows it: a resolver is handed one language, a board takes them
+        all."""
+        return {
+            "currency": self.profile.currency,
+            "language__in": self.profile.languages.all(),
+            "is_active": True,
+        }
+
     @staticmethod
     def _as_lists(grouped):
         """Flattens the grouping into ordered lists: languages and lesson types
@@ -210,3 +215,41 @@ class StudentPriceBoard:
         for language in languages:
             language["lesson_types"].sort(key=lambda item: item["lesson_type"].name)
         return languages
+
+
+class StudentPriceBoard(BasePriceBoard):
+    """Every price a student can be charged: company tariff, then personal plan,
+    then the school grid -- the order ``SeatPriceResolver`` charges by."""
+
+    def get_winning_plans(self):
+        plans = self.get_plans(SchoolPrice.objects, PriceSource.SCHOOL)
+        plans.update(self.get_plans(self.profile.personal_plans, PriceSource.PERSONAL))
+        if self.profile.company_id:
+            plans.update(self.get_plans(self.profile.company.personal_plans, PriceSource.COMPANY))
+        return plans
+
+
+class TeacherRateBoard(BasePriceBoard):
+    """What the school pays this teacher, by language and lesson type.
+
+    One tier, so nothing overrides anything: a rate is found or it is not. The
+    key carries the grade as well, and ``unique_teachers_rates_key`` keeps it
+    unique, so unlike the student's board there is never a tie to break. A
+    teacher with no grade is a key of its own and not an error -- the resolver
+    reads ``grade=None`` the same way.
+
+    Narrowed to the teacher's own lesson types, which a student has no
+    equivalent of. Note that nothing stops a lesson of another type from being
+    assigned to them -- only the admin form offers their types -- so a rate can
+    be paid that this board does not show. Closing that belongs on the lesson.
+    """
+
+    model = TeacherRate
+    source = PriceSource.TEACHER
+
+    def get_plan_filter(self):
+        return {
+            **super().get_plan_filter(),
+            "lesson_type__in": self.profile.lesson_types.all(),
+            "grade": self.profile.grade,
+        }

@@ -7,6 +7,7 @@ from pricing.models import SchoolPrice, SchoolPriceRow
 from school_settings.models import Duration, LessonType
 
 PRICES_URL = reverse("student-prices")
+RATES_URL = reverse("teacher-rates")
 
 
 @pytest.fixture
@@ -14,6 +15,14 @@ def learner(student, language_en):
     """``student`` from the root conftest has a currency but no languages."""
     student.languages.add(language_en)
     return student
+
+
+@pytest.fixture
+def rated(teacher, language_en, lesson_type_personal):
+    """``teacher`` carries lesson types as well, and the board is keyed by them."""
+    teacher.languages.add(language_en)
+    teacher.lesson_types.add(lesson_type_personal)
+    return teacher
 
 
 # --- the door --------------------------------------------------------------------------
@@ -106,3 +115,65 @@ def test_a_type_priced_per_lesson_says_so(auth_client, learner, currency_uah, la
 
     assert response.status_code == 200
     assert [item["duration_affects_price"] for item in types] == [False]
+
+
+# --- the teacher's own board -----------------------------------------------------------
+
+@pytest.mark.django_db
+def test_rates_reject_anonymous(api_client):
+    assert api_client.get(RATES_URL).status_code == 401
+
+
+@pytest.mark.django_db
+def test_a_student_has_no_rate_board(auth_client, learner):
+    """The mirror of ``test_a_teacher_has_no_price_board``: 404 for a missing
+    profile, so neither board leaks which cabinets the user does not hold."""
+    assert auth_client(learner.user).get(RATES_URL).status_code == 404
+
+
+@pytest.mark.django_db
+def test_the_rate_board_cannot_be_written_to(auth_client, rated):
+    assert auth_client(rated.user).post(RATES_URL, {}, format="json").status_code == 405
+
+
+@pytest.mark.django_db
+def test_the_rate_board_comes_back_without_a_source(
+        auth_client,
+        rated,
+        teacher_rate,
+        currency_uah,
+        language_en,
+        lesson_type_personal,
+        duration_60
+):
+    """The student's shape minus ``source``: there is one tier of rates, so there
+    is nothing to tell apart and nothing for the cabinet to mark."""
+    response = auth_client(rated.user).get(RATES_URL)
+
+    assert response.status_code == 200
+    assert response.data == {
+        "currency": {
+            "id": currency_uah.pk, "code": "UAH", "name": "Ukrainian Hryvna",
+        },
+        "languages": [{
+            "language": {"id": language_en.pk, "name": "English"},
+            "lesson_types": [{
+                "lesson_type": {"id": lesson_type_personal.pk, "name": "Personal"},
+                "duration_affects_price": True,
+                "rows": [{
+                    "duration": {"id": duration_60.pk, "minutes": 60},
+                    "amount": "300.00",
+                }],
+            }],
+        }],
+    }
+
+
+@pytest.mark.django_db
+def test_a_half_filled_teacher_profile_gets_an_empty_rate_board(auth_client, teacher, teacher_rate):
+    """No languages and no lesson types yet: the same empty state the student's
+    board answers with, and not an error the cabinet cannot explain."""
+    response = auth_client(teacher.user).get(RATES_URL)
+
+    assert response.status_code == 200
+    assert response.data["languages"] == []

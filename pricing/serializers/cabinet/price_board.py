@@ -18,14 +18,21 @@ class PriceBoardRowSerializer(serializers.Serializer):
     amount = serializers.DecimalField(max_digits=10, decimal_places=2)
 
 
-class PriceBoardTypeSerializer(serializers.Serializer):
-    """One lesson type's grid, plus the tier the grid came from. ``source`` is
-    what the cabinet marks a negotiated price by -- school/personal/company."""
+class BoardTypeSerializer(serializers.Serializer):
+    """One lesson type's grid. ``duration_affects_price`` is lifted out of the
+    type itself so the cabinet can label the column without unpacking it."""
 
     lesson_type = LessonTypeBriefSerializer()
-    source = serializers.ChoiceField(choices=[(s.value, s.label) for s in STUDENT_SOURCES])
     rows = PriceBoardRowSerializer(many=True)
     duration_affects_price = serializers.BooleanField(source="lesson_type.duration_affects_price")
+
+
+class PriceBoardTypeSerializer(BoardTypeSerializer):
+    """A student's grid also says which tier it came from: ``source`` is what the
+    cabinet marks a negotiated price by. A teacher's board has no such field --
+    there is only one tier of rates, so there is nothing to tell apart."""
+
+    source = serializers.ChoiceField(choices=[(s.value, s.label) for s in STUDENT_SOURCES])
 
 
 class PriceBoardLanguageSerializer(serializers.Serializer):
@@ -33,6 +40,13 @@ class PriceBoardLanguageSerializer(serializers.Serializer):
 
     language = LanguageBriefSerializer()
     lesson_types = PriceBoardTypeSerializer(many=True)
+
+
+class RateBoardLanguageSerializer(serializers.Serializer):
+    """Every lesson type rated for one of the teacher's languages."""
+
+    language = LanguageBriefSerializer()
+    lesson_types = BoardTypeSerializer(many=True)
 
 
 class StudentPriceBoardSerializer(serializers.Serializer):
@@ -48,3 +62,12 @@ class StudentPriceBoardSerializer(serializers.Serializer):
 
     currency = CurrencyBriefSerializer(allow_null=True)
     languages = PriceBoardLanguageSerializer(many=True)
+
+
+class TeacherRateBoardSerializer(serializers.Serializer):
+    """What the school pays a teacher, shaped as ``TeacherRateBoard`` builds it.
+    The student's shape without ``source``, so the same cabinet component can
+    render both."""
+
+    currency = CurrencyBriefSerializer(allow_null=True)
+    languages = RateBoardLanguageSerializer(many=True)
