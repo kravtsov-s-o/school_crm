@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from finance.models import TransactionCode
 from finance.services import register_transaction
 from lessons.models import Lesson
+from pricing.models import PriceSource
 from pricing.services import SeatPriceResolver, TeacherRateResolver
 
 logger = logging.getLogger(__name__)
@@ -133,7 +134,7 @@ class LessonChangeStatus:
             self.lesson.duration
         ).resolve()
 
-        if student_price.source == "company":
+        if student_price.source == PriceSource.COMPANY:
             company_price = ((student_price.amount * student_price.coverage_percent / 100)
                              .quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
             price = student_price.amount - company_price

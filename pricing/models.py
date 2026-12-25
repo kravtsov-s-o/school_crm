@@ -6,6 +6,22 @@ from core._mixins import TimeStampMixin
 
 
 # Create your models here.
+class PriceSource(models.TextChoices):
+    """Which tier a resolved price came from.
+
+    No field stores this: it is the ``source`` of a ``ResolvedPrice``, and it is
+    what tells the lesson service whether to split the charge with a company and
+    what the cabinet marks a negotiated price by. It lives here anyway, next to
+    the models whose rows it names, so that producers and consumers import it
+    from one place instead of spelling the strings out.
+    """
+
+    SCHOOL = "school", _("School price")
+    PERSONAL = "personal", _("Personal plan")
+    COMPANY = "company", _("Company tariff")
+    TEACHER = "teacher", _("Teacher rate")
+
+
 class AbstractPrice(TimeStampMixin):
     name = models.CharField(unique=True, max_length=100, verbose_name=_("Name"))
     currency = models.ForeignKey(

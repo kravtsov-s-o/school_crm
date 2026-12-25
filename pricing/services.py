@@ -1,7 +1,9 @@
 from dataclasses import dataclass
 from decimal import Decimal
+from functools import cached_property
 
-from pricing.models import SchoolPrice, TeacherRate
+from pricing.models import PriceSource, SchoolPrice, TeacherRate
+from school_settings.models import Duration
 
 
 class PriceNotFound(Exception):
@@ -16,7 +18,7 @@ class ResolvedPrice:
 
     amount: Decimal
     currency: object
-    source: str
+    source: PriceSource
     coverage_percent: int | None = None
 
 
@@ -45,24 +47,38 @@ class BasePriceResolver:
         plan = self.model.objects.filter(**self.get_plan_filter()).first()
         if not plan:
             raise PriceNotFound("no plan for this key")
-        row = plan.rows.filter(duration=self.duration).first()
+        row = plan.rows.filter(duration=self.row_duration).first()
         if not row:
-            raise PriceNotFound(f"plan has no row for this duration ({self.duration})")
+            raise PriceNotFound(f"plan has no row for this duration ({self.row_duration})")
         return ResolvedPrice(row.amount, self.currency, self.source)
+
+    @cached_property
+    def row_duration(self):
+        """The duration a price row is looked up by.
+
+        A lesson type with ``duration_affects_price`` off is priced per lesson,
+        not per minute, so its grid holds a single row -- the system duration's.
+        The lesson keeps a duration of its own, it simply does not reach the
+        price. Without this substitution a 90-minute lesson of such a type would
+        find no row and raise ``PriceNotFound``, and its status change would fail.
+        """
+        if self.lesson_type.duration_affects_price:
+            return self.duration
+        return Duration.objects.filter(is_system=True).first()
 
 
 class SchoolPriceResolver(BasePriceResolver):
     """Resolves the school base price grid. The fallback tier for a student."""
 
     model = SchoolPrice
-    source = "school"
+    source = PriceSource.SCHOOL
 
 
 class TeacherRateResolver(BasePriceResolver):
     """Resolves a teacher's pay rate. Keyed additionally by grade."""
 
     model = TeacherRate
-    source = "teacher"
+    source = PriceSource.TEACHER
 
     def __init__(self, language, lesson_type, currency, duration, grade):
         super().__init__(language, lesson_type, currency, duration)
@@ -92,11 +108,11 @@ class SeatPriceResolver(SchoolPriceResolver):
 
         if not plan:
             return None
-        row = plan.rows.filter(duration=self.duration).first()
+        row = plan.rows.filter(duration=self.row_duration).first()
         return ResolvedPrice(
             row.amount,
             self.currency,
-            "company",
+            PriceSource.COMPANY,
             coverage_percent=self.student.company.coverage_percent
         ) if row else None
 
@@ -105,5 +121,92 @@ class SeatPriceResolver(SchoolPriceResolver):
 
         if not plan:
             return None
-        row = plan.rows.filter(duration=self.duration).first()
-        return ResolvedPrice(row.amount, self.currency, "personal") if row else None
+        row = plan.rows.filter(duration=self.row_duration).first()
+        return ResolvedPrice(row.amount, self.currency, PriceSource.PERSONAL) if row else None
+
+
+class StudentPriceBoard:
+    """Every price a student can be charged, grouped for their cabinet.
+
+    ``SeatPriceResolver`` answers "what does this one lesson cost"; this answers
+    "what can this student be charged at all". Both walk the same tiers in the
+    same order -- company tariff, personal plan, school grid -- so the two must
+    agree, and a test pins that: a showcase that drifts from the charge is worse
+    than no showcase.
+
+    What differs is the direction of the lookup. The resolver is handed a
+    language, a lesson type and a duration and finds one amount. Here nothing is
+    given but the student: the currency and the languages come from the profile,
+    and the lesson types are stored nowhere at all -- they are whatever the
+    tariffs happen to price. So the board is built out of the plans themselves,
+    three queries for three tiers, rather than by resolving every cell.
+
+    Resolution is per plan: the winning plan for a (language, lesson type) pair
+    shows its whole grid. A plan with no rows at all is skipped and the next tier
+    takes over, because that is what the resolver does with it anyway -- it finds
+    no row and falls through. Within a tier, a key served by several plans takes
+    the first by name, matching the resolver's ``.first()``.
+
+    A student with no currency gets an empty board instead of an error. That is a
+    profile left half-filled after a cabinet was switched on, and the cabinet
+    showing nothing is a better symptom than a 500.
+    """
+
+    def __init__(self, student):
+        self.student = student
+
+    def build(self):
+        board = {"currency": self.student.currency, "languages": []}
+        if not self.student.currency_id:
+            return board
+
+        grouped = {}
+        for plan, source, rows in self.get_winning_plans().values():
+            language = grouped.setdefault(
+                plan.language_id, {"language": plan.language, "lesson_types": []}
+            )
+            language["lesson_types"].append(
+                {"lesson_type": plan.lesson_type, "source": source, "rows": rows}
+            )
+
+        board["languages"] = self._as_lists(grouped)
+        return board
+
+    def get_winning_plans(self):
+        """The plan that wins each (language, lesson type) key, by tier priority.
+        Written lowest tier first so the higher ones overwrite it."""
+        plans = self.get_plans(SchoolPrice.objects, PriceSource.SCHOOL)
+        plans.update(self.get_plans(self.student.personal_plans, PriceSource.PERSONAL))
+        if self.student.company_id:
+            plans.update(self.get_plans(self.student.company.personal_plans, PriceSource.COMPANY))
+        return plans
+
+    def get_plans(self, manager, source):
+        """One tier's active plans for this student's currency and languages,
+        keyed by (language, lesson type). Rows are materialised here: an empty
+        plan is dropped so the tier below it can win the key."""
+        plans = (
+            manager.filter(
+                currency=self.student.currency,
+                language__in=self.student.languages.all(),
+                is_active=True,
+            )
+            .select_related("language", "lesson_type")
+            .prefetch_related("rows__duration")
+        )
+
+        found = {}
+        for plan in plans:
+            rows = list(plan.rows.all())
+            if rows:
+                found.setdefault((plan.language_id, plan.lesson_type_id), (plan, source, rows))
+        return found
+
+    @staticmethod
+    def _as_lists(grouped):
+        """Flattens the grouping into ordered lists: languages and lesson types
+        by name, so the cabinet's tabs don't reshuffle between requests."""
+        languages = sorted(grouped.values(), key=lambda item: item["language"].name)
+        for language in languages:
+            language["lesson_types"].sort(key=lambda item: item["lesson_type"].name)
+        return languages
