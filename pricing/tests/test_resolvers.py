@@ -186,3 +186,46 @@ def test_company_beats_personal(
     resolved = SeatPriceResolver(student, language_en, lesson_type_personal, duration_60).resolve()
     assert resolved.source == "company"
     assert resolved.coverage_percent == 50
+
+# --- a deactivated plan must not keep winning ---
+
+
+@pytest.mark.django_db
+def test_a_deactivated_personal_plan_falls_through_to_school(
+        student,
+        personal_plan,
+        school_price,
+        language_en,
+        lesson_type_personal,
+        duration_60
+):
+    student.personal_plans.add(personal_plan)
+    personal_plan.is_active = False
+    personal_plan.save()
+
+    resolved = SeatPriceResolver(student, language_en, lesson_type_personal, duration_60).resolve()
+
+    assert resolved.source == "school"
+    assert resolved.amount == Decimal(500)
+
+
+@pytest.mark.django_db
+def test_a_deactivated_company_plan_falls_through_to_school(
+        student,
+        company,
+        personal_plan,
+        school_price,
+        language_en,
+        lesson_type_personal,
+        duration_60
+):
+    student.company = company
+    student.save()
+    personal_plan.is_active = False
+    personal_plan.save()
+
+    resolved = SeatPriceResolver(student, language_en, lesson_type_personal, duration_60).resolve()
+
+    assert resolved.source == "school"
+    assert resolved.amount == Decimal(500)
+    assert resolved.coverage_percent is None

@@ -88,11 +88,8 @@ class SeatPriceResolver(SchoolPriceResolver):
         if not self.student.company_id:
             return None
 
-        plan = self.student.company.personal_plans.filter(
-            language=self.language,
-            lesson_type=self.lesson_type,
-            currency=self.currency,
-        ).first()
+        plan = self.student.company.personal_plans.filter(**self.get_plan_filter()).first()
+
         if not plan:
             return None
         row = plan.rows.filter(duration=self.duration).first()
@@ -104,11 +101,8 @@ class SeatPriceResolver(SchoolPriceResolver):
         ) if row else None
 
     def _from_personal(self):
-        plan = self.student.personal_plans.filter(
-            language=self.language,
-            lesson_type=self.lesson_type,
-            currency=self.currency,
-        ).first()
+        plan = self.student.personal_plans.filter(**self.get_plan_filter()).first()
+
         if not plan:
             return None
         row = plan.rows.filter(duration=self.duration).first()
