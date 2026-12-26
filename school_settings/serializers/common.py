@@ -26,7 +26,7 @@ class LessonTypeBriefSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = LessonType
-        fields = ("id", "name")
+        fields = ("id", "name", "duration_affects_price")
         read_only_fields = fields
 
 
