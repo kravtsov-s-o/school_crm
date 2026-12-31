@@ -19,12 +19,12 @@ class PriceBoardRowSerializer(serializers.Serializer):
 
 
 class BoardTypeSerializer(serializers.Serializer):
-    """One lesson type's grid. ``duration_affects_price`` is lifted out of the
-    type itself so the cabinet can label the column without unpacking it."""
+    """One lesson type's grid. ``duration_affects_price`` rides inside the brief,
+    where every other consumer of a lesson type already reads it -- the board does
+    not copy it out, so there is one place for the flag and nothing to diverge."""
 
     lesson_type = LessonTypeBriefSerializer()
     rows = PriceBoardRowSerializer(many=True)
-    duration_affects_price = serializers.BooleanField(source="lesson_type.duration_affects_price")
 
 
 class PriceBoardTypeSerializer(BoardTypeSerializer):

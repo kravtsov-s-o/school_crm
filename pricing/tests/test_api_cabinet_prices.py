@@ -71,9 +71,12 @@ def test_the_board_comes_back_shaped_for_the_cabinet(
         "languages": [{
             "language": {"id": language_en.pk, "name": "English"},
             "lesson_types": [{
-                "lesson_type": {"id": lesson_type_personal.pk, "name": "Personal"},
+                "lesson_type": {
+                    "id": lesson_type_personal.pk,
+                    "name": "Personal",
+                    "duration_affects_price": True,
+                },
                 "source": "personal",
-                "duration_affects_price": True,
                 "rows": [{
                     "duration": {"id": duration_60.pk, "minutes": 60},
                     "amount": "400.00",
@@ -114,7 +117,7 @@ def test_a_type_priced_per_lesson_says_so(auth_client, learner, currency_uah, la
     types = response.data["languages"][0]["lesson_types"]
 
     assert response.status_code == 200
-    assert [item["duration_affects_price"] for item in types] == [False]
+    assert [item["lesson_type"]["duration_affects_price"] for item in types] == [False]
 
 
 # --- the teacher's own board -----------------------------------------------------------
@@ -158,8 +161,11 @@ def test_the_rate_board_comes_back_without_a_source(
         "languages": [{
             "language": {"id": language_en.pk, "name": "English"},
             "lesson_types": [{
-                "lesson_type": {"id": lesson_type_personal.pk, "name": "Personal"},
-                "duration_affects_price": True,
+                "lesson_type": {
+                    "id": lesson_type_personal.pk,
+                    "name": "Personal",
+                    "duration_affects_price": True,
+                },
                 "rows": [{
                     "duration": {"id": duration_60.pk, "minutes": 60},
                     "amount": "300.00",
