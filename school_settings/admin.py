@@ -1,4 +1,5 @@
 from django.contrib import admin
+from modeltranslation.admin import TabbedDjangoJqueryTranslationAdmin
 
 from core._helpers import SystemProtectedAdminMixin
 from school_settings.models import (
@@ -13,7 +14,7 @@ from school_settings.models import (
 
 # Register your models here.
 @admin.register(Language)
-class LanguageAdmin(SystemProtectedAdminMixin, admin.ModelAdmin):
+class LanguageAdmin(SystemProtectedAdminMixin, TabbedDjangoJqueryTranslationAdmin):
     list_display = ("name", "is_system", "is_active")
     list_filter = ("is_system", "is_active")
     search_fields = ("name",)
@@ -21,7 +22,7 @@ class LanguageAdmin(SystemProtectedAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(Currency)
-class CurrencyAdmin(SystemProtectedAdminMixin, admin.ModelAdmin):
+class CurrencyAdmin(SystemProtectedAdminMixin, TabbedDjangoJqueryTranslationAdmin):
     list_display = ("code", "name", "symbol", "is_system", "is_active")
     list_filter = ("is_system", "is_active")
     search_fields = ("code", "name")
@@ -43,7 +44,7 @@ class DurationAdmin(SystemProtectedAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(LessonType)
-class LessonTypeAdmin(admin.ModelAdmin):
+class LessonTypeAdmin(TabbedDjangoJqueryTranslationAdmin):
     list_display = (
         "name",
         "min_participants",
@@ -57,7 +58,7 @@ class LessonTypeAdmin(admin.ModelAdmin):
 
 
 @admin.register(TeacherGrade)
-class TeacherGradeAdmin(admin.ModelAdmin):
+class TeacherGradeAdmin(TabbedDjangoJqueryTranslationAdmin):
     list_display = ("name", "sort_order", "is_active")
     list_filter = ("is_active",)
     search_fields = ("name",)

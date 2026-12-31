@@ -94,8 +94,12 @@ def test_the_system_flag_cannot_be_cleared_through_the_api(auth_client, make_sta
 @pytest.mark.django_db
 def test_the_system_flag_cannot_be_set_on_a_new_record(auth_client, make_staff):
     staff = make_staff("school_settings.view_language", "school_settings.add_language")
+    # ``name`` is the resolved read of a translated field and the serializer keeps
+    # it read-only -- a write names the language column it belongs to.
     response = auth_client(staff).post(
-        _list("language"), {"name": "Testish", "is_system": True}, format="json",
+        _list("language"),
+        {"name_en": "Testish", "name_uk": "Тестова", "is_system": True},
+        format="json",
     )
     assert response.status_code == 201
     assert Language.objects.get(name="Testish").is_system is False
@@ -130,7 +134,8 @@ def test_updating_a_grade_needs_the_change_right(auth_client, make_staff, grade)
 @pytest.mark.django_db
 def test_a_grade_can_be_renamed_with_the_change_right(auth_client, make_staff, grade):
     staff = make_staff("school_settings.view_teachergrade", "school_settings.change_teachergrade")
-    response = auth_client(staff).patch(_detail("teacher-grade", grade.pk), {"name": "Senior"})
+    # Renaming writes a language column; ``name`` only reads back the active one.
+    response = auth_client(staff).patch(_detail("teacher-grade", grade.pk), {"name_en": "Senior"})
     assert response.status_code == 200
 
     grade.refresh_from_db()

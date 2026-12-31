@@ -1,16 +1,17 @@
 from rest_framework import serializers
 
+from core.serializers.helpers import TranslatedFieldsMixin
 from school_settings.models import LessonType
 
 
-class LessonTypeAdminSerializer(serializers.ModelSerializer):
+class LessonTypeAdminSerializer(TranslatedFieldsMixin, serializers.ModelSerializer):
     """Admin CRUD for a lesson type (participant bounds + duration-affects-price)."""
 
     class Meta:
         model = LessonType
         fields = ("id", "name", "min_participants",
                   "max_participants", "duration_affects_price", "is_active")
-        read_only_fields = ("id",)
+        read_only_fields = ("id", "name")
 
     def validate(self, attrs):
         min_p = attrs.get("min_participants",
