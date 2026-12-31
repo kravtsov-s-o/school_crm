@@ -4,6 +4,7 @@ from drf_spectacular.extensions import OpenApiSerializerFieldExtension
 from drf_spectacular.plumbing import build_basic_type
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
+from modeltranslation.translator import NotRegistered, translator
 from nh3 import nh3
 from rest_framework import serializers
 
@@ -55,3 +56,39 @@ class BriefRelatedFieldScheme(OpenApiSerializerFieldExtension):
 class SanitizedHTMLField(serializers.CharField):
     def to_internal_value(self, data):
         return nh3.clean(super().to_internal_value(data))
+
+
+class TranslatedFieldsMixin:
+    """Exposes a translated model's language columns and stores an empty one as
+    ``NULL``.
+
+    Must precede the serializer class in the bases, or none of this runs.
+
+    DRF builds its fields from the model and never calls ``formfield()``, so the
+    ``empty_values`` option that nulls blank input in the Django admin does not
+    reach the API. The admin SPA defaults every text input to ``""`` and posts
+    the whole set, and ``unique`` is copied onto every language column, so an
+    optional language left untouched would otherwise collide on its index --
+    Postgres admits many ``NULL`` rows there but only one empty string.
+
+    The columns are read from the translation registry rather than listed in
+    ``Meta.fields``, so a new language needs no change here.
+    """
+
+    def _translated_names(self):
+        try:
+            options = translator.get_options_for_model(self.Meta.model)
+        except NotRegistered:
+            return set()
+        return {f.name for group in options.all_fields.values() for f in group}
+
+    def get_field_names(self, declared_fields, info):
+        names = list(super().get_field_names(declared_fields, info))
+        return names + sorted(self._translated_names() - set(names))
+
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data)
+        for name in self._translated_names() & value.keys():
+            if value[name] == "":
+                value[name] = None
+        return value

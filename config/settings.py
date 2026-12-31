@@ -39,6 +39,7 @@ CORS_ALLOW_CREDENTIALS = True
 # Application definition
 
 INSTALLED_APPS = [
+    "modeltranslation",
     "core.apps.SuperuserAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -142,6 +143,9 @@ LANGUAGES = [
     ("ru", _("Russian")),
     ("uk", _("Ukrainian")),
 ]
+
+MODELTRANSLATION_REQUIRED_LANGUAGES = ("en", "uk")
+MODELTRANSLATION_FALLBACK_LANGUAGES = {"default": ("uk", "en"), "ru": ("uk",)}
 
 LOCALE_PATHS = (os.path.join(BASE_DIR, "locale"),)
 
