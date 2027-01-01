@@ -113,9 +113,11 @@ def test_teacher_profile_is_404_for_a_non_teacher(auth_client, user):
 
 @pytest.mark.django_db
 def test_teacher_profile_updates_the_two_own_fields(auth_client, teacher):
+    # ``about_me`` is translated now: it reads back the active language and a
+    # write names the column it belongs to.
     response = auth_client(teacher.user).patch(
         TEACHER_PROFILE_URL,
-        {"about_me": "<p>Hello</p>", "experience_since": 2015},
+        {"about_me_en": "<p>Hello</p>", "experience_since": 2015},
     )
     assert response.status_code == 200
 
@@ -127,10 +129,12 @@ def test_teacher_profile_updates_the_two_own_fields(auth_client, teacher):
 @pytest.mark.django_db
 def test_teacher_profile_sanitizes_about_me(auth_client, teacher):
     """about_me is rendered as HTML in the student's teacher card, so it is the
-    one stored-XSS surface in the cabinet."""
+    one stored-XSS surface in the cabinet. The language columns are generated
+    from the model and would be plain char fields, so the mixin is what carries
+    the cleaning over to them."""
     response = auth_client(teacher.user).patch(
         TEACHER_PROFILE_URL,
-        {"about_me": "<p>Hi</p><script>alert(1)</script>"},
+        {"about_me_en": "<p>Hi</p><script>alert(1)</script>"},
     )
     assert response.status_code == 200
 

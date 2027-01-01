@@ -86,9 +86,20 @@ class TranslatedFieldsMixin:
         names = list(super().get_field_names(declared_fields, info))
         return names + sorted(self._translated_names() - set(names))
 
+    def _sanitized_bases(self):
+        """Base names whose declared field cleans HTML."""
+        return {
+            name
+            for name, field in self._declared_fields.items()
+            if isinstance(field, SanitizedHTMLField)
+        }
+
     def to_internal_value(self, data):
         value = super().to_internal_value(data)
+        sanitized = self._sanitized_bases()
         for name in self._translated_names() & value.keys():
             if value[name] == "":
                 value[name] = None
+            elif value[name] and name.rsplit("_", 1)[0] in sanitized:
+                value[name] = nh3.clean(value[name])
         return value

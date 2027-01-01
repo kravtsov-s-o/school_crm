@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.db.models import Sum
 from django.utils.translation import gettext_lazy as _
+from modeltranslation.admin import TabbedDjangoJqueryTranslationAdmin, TranslationStackedInline
 
 from users.forms import StudentProfileAdminForm, TeacherProfileAdminForm
 from users.models import Student, StudentProfile, Teacher, TeacherProfile, User
@@ -87,7 +88,7 @@ class StudentAdmin(UserAdmin):
         return obj._balance or 0
 
 
-class TeacherProfileInline(admin.StackedInline):
+class TeacherProfileInline(TranslationStackedInline):
     model = TeacherProfile
     can_delete = False
     min_num = 1
@@ -125,7 +126,7 @@ class StudentProfileAdmin(admin.ModelAdmin):
 
 
 @admin.register(TeacherProfile)
-class TeacherProfileAdmin(admin.ModelAdmin):
+class TeacherProfileAdmin(TabbedDjangoJqueryTranslationAdmin):
     search_fields = ("user__first_name", "user__last_name", "user__email")
 
     def has_module_permission(self, request):

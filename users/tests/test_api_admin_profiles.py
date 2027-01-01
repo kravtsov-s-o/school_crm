@@ -404,13 +404,17 @@ def test_creating_a_teacher_cannot_mint_a_superuser(auth_client, make_staff, tea
 @pytest.mark.django_db
 def test_creating_a_teacher_sanitizes_about_me(auth_client, make_staff, teacher_payload):
     staff = make_staff("users.view_teacherprofile", "users.add_teacherprofile")
-    teacher_payload["about_me"] = "<p>Hi</p><script>alert(1)</script>"
+    # The write names the language column: the base field only reads back the
+    # active language. Asserting the paragraph survives too, or an ignored
+    # payload would leave the field empty and pass the script check for free.
+    teacher_payload["about_me_en"] = "<p>Hi</p><script>alert(1)</script>"
 
     response = auth_client(staff).post(TEACHERS_URL, teacher_payload, format="json")
     assert response.status_code == 201
 
     profile = TeacherProfile.objects.get(user__email="fresh@mail.loc")
     assert "<script>" not in profile.about_me
+    assert "<p>Hi</p>" in profile.about_me
 
 
 @pytest.mark.django_db

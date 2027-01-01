@@ -29,5 +29,10 @@ class TeacherProfileAdminForm(forms.ModelForm):
         fields = '__all__'  # noqa: DJ007
         widgets = {"about_me": QuillAdminWidget()}
 
-    def clean_about_me(self):
-        return nh3.clean(self.cleaned_data.get("about_me", ""))
+    def clean(self):
+        cleaned = super().clean()
+
+        for name in list(cleaned):
+            if name == "about_me" or name.startswith("about_me_"):
+                cleaned[name] = nh3.clean(cleaned[name] or "")
+        return cleaned

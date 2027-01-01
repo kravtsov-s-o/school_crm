@@ -1,7 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 
-from core.serializers.helpers import BriefRelatedField, SanitizedHTMLField
+from core.serializers.helpers import BriefRelatedField, SanitizedHTMLField, TranslatedFieldsMixin
 from school_settings.models import Currency, Language, LessonType, TeacherGrade
 from school_settings.serializers.common import (
     CurrencyBriefSerializer,
@@ -30,7 +30,7 @@ class TeacherAdminListSerializer(serializers.ModelSerializer):
         fields = ("id", "user", "grade", "balance", "currency", "is_active")
 
 
-class TeacherAdminBaseSerializer(serializers.ModelSerializer):
+class TeacherAdminBaseSerializer(TranslatedFieldsMixin, serializers.ModelSerializer):
     """Shared teacher-profile fields for the admin create/update serializers;
     FK/M2M exposed as writable brief refs (PK in, ``{id, label}`` out)."""
 
@@ -41,7 +41,7 @@ class TeacherAdminBaseSerializer(serializers.ModelSerializer):
                                      queryset=LessonType.objects.all())
     grade = BriefRelatedField(TeacherGradeBriefSerializer, queryset=TeacherGrade.objects.all())
     balance = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
-    about_me = SanitizedHTMLField(required=False, allow_blank=True)
+    about_me = SanitizedHTMLField(read_only=True)
 
     class Meta:
         model = TeacherProfile
