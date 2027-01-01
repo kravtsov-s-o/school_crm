@@ -2,7 +2,7 @@ from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from core.serializers.helpers import BriefRelatedField
+from core.serializers.helpers import BriefRelatedField, TranslatedFieldsMixin
 from school_settings.models import Currency, Duration, Language, LessonType
 from school_settings.serializers.common import (
     CurrencyBriefSerializer,
@@ -21,13 +21,16 @@ class PriceRowBaseSerializer(serializers.ModelSerializer):
         fields = ("duration", "amount")
 
 
-class PriceAdminBaseSerializer(serializers.ModelSerializer):
+class PriceAdminBaseSerializer(TranslatedFieldsMixin, serializers.ModelSerializer):
     """Shared price-plan fields (currency/language/lesson_type) + nested-rows
     create/update (replace-all) and duplicate-duration validation."""
 
     currency = BriefRelatedField(CurrencyBriefSerializer, queryset=Currency.objects.all())
     language = BriefRelatedField(LanguageBriefSerializer, queryset=Language.objects.all())
     lesson_type = BriefRelatedField(LessonTypeBriefSerializer, queryset=LessonType.objects.all())
+
+    class Meta:
+        read_only_fields = ("id", "name")
 
     def validate(self, attrs):
         rows = attrs.get("rows")

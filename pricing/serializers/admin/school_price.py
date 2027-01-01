@@ -12,7 +12,7 @@ class SchoolPriceRowSerializer(PriceRowBaseSerializer):
 class SchoolPriceAdminListSerializer(PriceAdminBaseSerializer):
     """Compact school price for the admin list (no rows)."""
 
-    class Meta:
+    class Meta(PriceAdminBaseSerializer.Meta):
         model = SchoolPrice
         fields = ("id", "name", "currency", "language", "lesson_type", "is_active")
 
@@ -24,4 +24,3 @@ class SchoolPriceAdminSerializer(SchoolPriceAdminListSerializer):
 
     class Meta(SchoolPriceAdminListSerializer.Meta):
         fields = (*SchoolPriceAdminListSerializer.Meta.fields, "rows")
-        read_only_fields = ("id",)

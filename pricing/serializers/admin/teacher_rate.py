@@ -17,7 +17,7 @@ class TeacherRateAdminListSerializer(PriceAdminBaseSerializer):
 
     grade = BriefRelatedField(TeacherGradeBriefSerializer, queryset=TeacherGrade.objects.all())
 
-    class Meta:
+    class Meta(PriceAdminBaseSerializer.Meta):
         model = TeacherRate
         fields = ("id", "name", "currency", "language",
                   "lesson_type", "grade", "is_active")
@@ -31,4 +31,3 @@ class TeacherRateAdminSerializer(TeacherRateAdminListSerializer):
     class Meta(TeacherRateAdminListSerializer.Meta):
         model = TeacherRate
         fields = (*TeacherRateAdminListSerializer.Meta.fields, "rows")
-        read_only_fields = ("id",)

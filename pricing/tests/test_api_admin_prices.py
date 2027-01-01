@@ -38,9 +38,16 @@ def _perms(basename, *actions):
 def payload(currency_uah, language_en, lesson_type_personal, duration_60, duration_45, grade):
     """A full grid: the header plus two priced rows."""
 
-    def _make(basename, **overrides):
+    def _make(basename, name=None, **overrides):
+        name = name or f"Grid for {basename}"
         data = {
-            "name": f"Grid for {basename}",
+            # ``name`` is the resolved read of a translated field and the
+            # serializer keeps it read-only -- a write names the language
+            # column. Both required languages are filled: with neither of them
+            # the base column stays empty, and a second plan would collide with
+            # the first on its unique index.
+            "name_en": name,
+            "name_uk": f"{name} (uk)",
             "currency": currency_uah.pk,
             "language": language_en.pk,
             "lesson_type": lesson_type_personal.pk,
@@ -180,7 +187,9 @@ def test_an_update_without_rows_leaves_the_grid_alone(auth_client, make_staff, p
     created = client.post(_list("school-price"), payload("school-price"), format="json")
     plan = SchoolPrice.objects.get(pk=created.data["id"])
 
-    response = client.patch(_detail("school-price", plan.pk), {"name": "Renamed"}, format="json")
+    response = client.patch(
+        _detail("school-price", plan.pk), {"name_en": "Renamed"}, format="json",
+    )
     assert response.status_code == 200
 
     plan.refresh_from_db()
@@ -192,7 +201,7 @@ def test_an_update_without_rows_leaves_the_grid_alone(auth_client, make_staff, p
 def test_updating_a_grid_needs_the_change_right(auth_client, make_staff, school_price):
     staff = make_staff(*_perms("school-price"))
     response = auth_client(staff).patch(
-        _detail("school-price", school_price.pk), {"name": "Renamed"}, format="json",
+        _detail("school-price", school_price.pk), {"name_en": "Renamed"}, format="json",
     )
     assert response.status_code == 403
 
@@ -243,7 +252,7 @@ def test_two_grids_cannot_share_a_name(auth_client, make_staff, payload):
     client.post(_list("personal-plan"), payload("personal-plan"), format="json")
     response = client.post(_list("personal-plan"), payload("personal-plan"), format="json")
     assert response.status_code == 400
-    assert "name" in response.data
+    assert "name_en" in response.data
 
 
 @pytest.mark.django_db

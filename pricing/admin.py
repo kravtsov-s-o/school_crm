@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
+from modeltranslation.admin import TabbedDjangoJqueryTranslationAdmin
 
 from pricing.models import (
     PersonalPlan,
@@ -54,13 +55,13 @@ class BasePriceAdmin(admin.ModelAdmin):
 
 
 @admin.register(SchoolPrice)
-class SchoolPriceAdmin(BasePriceAdmin):
+class SchoolPriceAdmin(BasePriceAdmin, TabbedDjangoJqueryTranslationAdmin):
     autocomplete_fields = ("currency", "language")
     inlines = [SchoolPriceRowInline]
 
 
 @admin.register(TeacherRate)
-class TeacherRateAdmin(BasePriceAdmin):
+class TeacherRateAdmin(BasePriceAdmin, TabbedDjangoJqueryTranslationAdmin):
     list_display = (*BasePriceAdmin.list_display, "grade")
     list_filter = (*BasePriceAdmin.list_filter, "grade")
     autocomplete_fields = ("currency", "language")
@@ -68,7 +69,7 @@ class TeacherRateAdmin(BasePriceAdmin):
 
 
 @admin.register(PersonalPlan)
-class PersonalPlanAdmin(BasePriceAdmin):
+class PersonalPlanAdmin(BasePriceAdmin, TabbedDjangoJqueryTranslationAdmin):
     autocomplete_fields = ("currency", "language")
     search_fields = ("name",)
     inlines = [PersonalPlanRowInline]

@@ -12,7 +12,7 @@ class PersonalPlanRowSerializer(PriceRowBaseSerializer):
 class PersonalPlanAdminListSerializer(PriceAdminBaseSerializer):
     """Compact personal plan for the admin list (no rows)."""
 
-    class Meta:
+    class Meta(PriceAdminBaseSerializer.Meta):
         model = PersonalPlan
         fields = ("id", "name", "currency", "language", "lesson_type", "is_active")
 
@@ -25,4 +25,3 @@ class PersonalPlanAdminSerializer(PersonalPlanAdminListSerializer):
     class Meta(PersonalPlanAdminListSerializer.Meta):
         model = PersonalPlan
         fields = (*PersonalPlanAdminListSerializer.Meta.fields, "rows")
-        read_only_fields = ("id",)
